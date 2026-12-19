@@ -68,3 +68,28 @@ a { color: var(--verde-oscuro); font-weight: 700; }
   .stepper button { flex: 1 1 45%; font-size: 14px; }
   table { font-size: 14px; }
 }
+
+/* Asistente de IA */
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 4px; }
+.tabs .tab { border: 0; background: var(--crema); color: var(--verde-oscuro); padding: 10px 16px; border-radius: 12px; cursor: pointer; font: inherit; font-weight: 800; }
+.tabs .tab.on { background: var(--verde-oscuro); color: var(--blanco); }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.lista { list-style: none; padding: 0; margin: 8px 0; }
+.lista li { margin: 8px 0; }
+.item { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 2px; background: var(--blanco); border: 1.5px solid var(--borde); border-radius: 14px; padding: 12px 14px; cursor: pointer; font: inherit; color: var(--texto); }
+.item.on { border-color: var(--verde-oscuro); box-shadow: 0 0 0 2px var(--verde-logo) inset; }
+.upload { display: flex; align-items: center; justify-content: center; border: 2px dashed var(--verde-logo); border-radius: 14px; padding: 18px; margin: 10px 0; cursor: pointer; background: var(--blanco); position: relative; }
+.upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.upload span { font-weight: 800; color: var(--verde-oscuro); }
+.spinner { display: inline-block; width: 14px; height: 14px; border: 3px solid var(--verde-logo); border-top-color: transparent; border-radius: 50%; animation: giro .8s linear infinite; vertical-align: middle; margin-right: 6px; }
+@keyframes giro { to { transform: rotate(360deg); } }
+.aviso { background: var(--blanco); border-left: 4px solid var(--verde-logo); padding: 8px 12px; border-radius: 8px; }
+.resumen-ia { background: var(--blanco); border-radius: 14px; padding: 14px; margin: 12px 0; }
+.checks { list-style: none; padding: 0; margin: 10px 0; }
+.check-item { display: flex; gap: 12px; align-items: flex-start; background: var(--blanco); border-radius: 12px; padding: 10px 12px; margin: 8px 0; }
+.check-item .icono { flex: 0 0 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #fff; }
+.check-item.ok .icono { background: var(--verde-oscuro); }
+.check-item.warn .icono { background: #e0a526; }
+.check-item.bad .icono { background: #c0392b; }
+.borrador { background: var(--blanco); border-radius: 14px; padding: 14px; margin: 12px 0; }
+@media (max-width: 760px) { .grid-2 { grid-template-columns: 1fr; } }
