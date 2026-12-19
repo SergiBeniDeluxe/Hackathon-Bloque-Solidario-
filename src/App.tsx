@@ -4,6 +4,8 @@ import { demoOrg } from "./mocks/demoData";
 import { createEscrow } from "./blockchain/escrow";
 import { useWallet } from "./hooks/useWallet";
 import { Layout } from "./components/Layout";
+import type { Vista } from "./components/Layout";
+import { AsistenteIA } from "./pages/AsistenteIA";
 import { Fortalecimiento } from "./pages/Fortalecimiento";
 import { Habilitacion } from "./pages/Habilitacion";
 import { Campana } from "./pages/Campana";
@@ -12,6 +14,7 @@ import { Transparencia } from "./pages/Transparencia";
 
 export default function App() {
   const [paso, setPaso] = useState(0);
+  const [vista, setVista] = useState<Vista>("recorrido");
   const [org, setOrg] = useState<Organization>(demoOrg);
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [published, setPublished] = useState(false);
@@ -23,7 +26,9 @@ export default function App() {
   const modulosOk = Object.values(org.modulesDone).every(Boolean);
 
   return (
-    <Layout paso={paso} onPaso={setPaso}>
+    <Layout paso={paso} onPaso={setPaso} vista={vista} onVista={setVista}>
+      {vista === "asistente" ? <AsistenteIA /> : null}
+      {vista === "recorrido" && <>
       {paso === 0 && <Fortalecimiento org={org} setOrg={setOrg} onDone={() => setPaso(1)} />}
       {paso === 1 && (modulosOk
         ? <Habilitacion org={org} setOrg={setOrg} wallet={wallet} onNext={() => setPaso(2)} />
@@ -38,6 +43,7 @@ export default function App() {
       {paso === 4 && (campaign
         ? <Transparencia campaign={campaign} escrow={escrow} milestones={milestones} receipts={receipts} />
         : <section className="card"><p>Aún no hay campaña para mostrar.</p></section>)}
+      </>}
     </Layout>
   );
 }
