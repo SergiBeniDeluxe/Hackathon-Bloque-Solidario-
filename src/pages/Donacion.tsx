@@ -3,6 +3,7 @@ import type { Campaign, DonationReceipt, EscrowState, Milestone } from "../types
 import { fund, releaseMilestone } from "../blockchain/escrow";
 import { reviewEvidence } from "../services/aiAssistant";
 import { issueReceipt } from "../services/certificate";
+import { saveEvidence } from "../services/evidence";
 
 type Wallet = { address: string | null; error: string | null; connect: () => void; connectDemo: () => void; connected: boolean };
 
@@ -25,10 +26,17 @@ export function Donacion({ campaign, milestones, setMilestones, escrow, setEscro
     setMsg(`Donación protegida en el escrow. Transacción: ${txHash.slice(0, 10)}…`);
   };
 
-  const enviarEvidencia = (m: Milestone) => {
+  const enviarEvidencia = async (m: Milestone) => {
     const text = evidence[m.id] ?? "";
-    const review = reviewEvidence(m, text);
-    setMilestones(ms.map((x) => (x.id === m.id ? { ...x, status: "evidencia_enviada", evidenceHash: "sha256:" + text.length + "-simulado", aiReview: review } : x)));
+    try {
+      // La evidencia se guarda off-chain y solo su hash se usa como referencia.
+      const stored = await saveEvidence(campaign.id, m.id, text);
+      const review = reviewEvidence(m, text);
+      setMilestones(ms.map((x) => (x.id === m.id ? { ...x, status: "evidencia_enviada", evidenceHash: stored.hash, aiReview: review } : x)));
+      setMsg("");
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "No se pudo guardar la evidencia.");
+    }
   };
 
   const aprobar = (m: Milestone) => setMilestones(ms.map((x) => (x.id === m.id ? { ...x, status: "aprobado" } : x)));
@@ -72,7 +80,7 @@ export function Donacion({ campaign, milestones, setMilestones, escrow, setEscro
             <>
               <textarea rows={2} placeholder="Describe la evidencia (sin nombres ni cédulas)" value={evidence[m.id] ?? ""}
                 onChange={(e) => setEvidence({ ...evidence, [m.id]: e.target.value })} />
-              <button className="secundario" onClick={() => enviarEvidencia(m)}>Subir evidencia</button>
+              <button className="secundario" onClick={() => void enviarEvidencia(m)}>Subir evidencia</button>
             </>
           )}
           {m.aiReview && (
