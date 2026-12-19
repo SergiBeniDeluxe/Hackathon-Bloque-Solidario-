@@ -28,7 +28,7 @@ export default function App() {
 
   return (
     <Layout paso={paso} onPaso={setPaso} vista={vista} onVista={setVista}>
-      {vista === "inicio" ? <Inicio onVista={setVista} /> : null}
+      {vista === "inicio" ? <Inicio onVista={setVista} onPaso={setPaso} /> : null}
       {vista === "asistente" ? <AsistenteIA /> : null}
       {vista === "recorrido" && <>
       {paso === 0 && <Fortalecimiento org={org} setOrg={setOrg} onDone={() => setPaso(1)} />}
