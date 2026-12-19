@@ -26,7 +26,7 @@ export default function App() {
     <Layout paso={paso} onPaso={setPaso}>
       {paso === 0 && <Fortalecimiento org={org} setOrg={setOrg} onDone={() => setPaso(1)} />}
       {paso === 1 && (modulosOk
-        ? <Habilitacion org={org} setOrg={setOrg} onNext={() => setPaso(2)} />
+        ? <Habilitacion org={org} setOrg={setOrg} wallet={wallet} onNext={() => setPaso(2)} />
         : <section className="card"><p>Completa los módulos en el paso 1.</p></section>)}
       {paso === 2 && (org.sello.issued
         ? <Campana org={org} campaign={campaign} setCampaign={setCampaign} published={published} setPublished={setPublished} onNext={() => setPaso(3)} />
