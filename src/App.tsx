@@ -41,7 +41,7 @@ export default function App() {
             receipts={receipts} setReceipts={setReceipts} wallet={wallet} onNext={() => setPaso(4)} />
         : <section className="card"><p>Publica la campaña en el paso 3 para recibir donaciones.</p></section>)}
       {paso === 4 && (campaign
-        ? <Transparencia campaign={campaign} escrow={escrow} milestones={milestones} receipts={receipts} />
+        ? <Transparencia campaign={campaign} escrow={escrow} milestones={milestones} receipts={receipts} org={org} publicada={published} />
         : <section className="card"><p>Aún no hay campaña para mostrar.</p></section>)}
       </>}
     </Layout>
