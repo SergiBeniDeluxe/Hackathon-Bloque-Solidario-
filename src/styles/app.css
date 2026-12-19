@@ -1,17 +1,70 @@
-:root { --verde: #1f7a4d; --verde-claro: #e8f5ee; --blanco: #ffffff; --texto: #1b2a22; --gris: #5c6b63; font-family: system-ui, sans-serif; color: var(--texto); background: var(--blanco); }
+@import url("https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap");
+
+/* Paleta de Reciclando Sonrisas (estimada del PDF; confirmar con el manual de marca) */
+:root {
+  --verde-oscuro: #2e6b57;
+  --verde-logo: #4cc08a;
+  --crema: #f7f4e1;
+  --blanco: #ffffff;
+  --texto: #1d3a2f;
+  --gris: #5b6e66;
+  --borde: #cfe6d9;
+  font-family: "Nunito", system-ui, sans-serif;
+  color: var(--texto);
+  background: var(--blanco);
+}
+* { box-sizing: border-box; }
 body { margin: 0; }
-.wrap { max-width: 980px; margin: 0 auto; padding: 24px; }
-header.top { background: var(--verde); color: #fff; padding: 16px 24px; }
-nav.steps { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
-nav.steps button { border: 1px solid var(--verde); background: #fff; color: var(--verde); padding: 8px 12px; border-radius: 999px; cursor: pointer; }
-nav.steps button.on { background: var(--verde); color: #fff; }
-nav.steps button:disabled { opacity: .4; cursor: not-allowed; }
-.card { border: 1px solid #d6e7dc; background: var(--verde-claro); border-radius: 12px; padding: 16px; margin: 12px 0; }
-.badge { display: inline-block; background: var(--verde); color: #fff; border-radius: 999px; padding: 4px 10px; font-size: 13px; }
-button.primary { background: var(--verde); color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer; }
-button.primary:disabled { opacity: .5; cursor: not-allowed; }
-textarea, input { width: 100%; box-sizing: border-box; padding: 8px; border-radius: 8px; border: 1px solid #b9d3c3; margin: 6px 0; font: inherit; }
-table { width: 100%; border-collapse: collapse; }
-td, th { text-align: left; padding: 6px; border-bottom: 1px solid #d6e7dc; }
-a { color: var(--verde); }
+
+.top { background: var(--verde-oscuro); color: var(--blanco); padding: 12px 20px; }
+.top .logo-text strong { color: var(--blanco); }
+.top .logo-text small { color: var(--verde-logo); }
+
+.logo { display: inline-flex; align-items: center; gap: 8px; }
+.logo-text { display: inline-flex; flex-direction: column; line-height: 1; }
+.logo-text strong { font-size: 20px; font-weight: 800; color: var(--verde-oscuro); }
+.logo-text small { font-size: 15px; font-weight: 700; color: var(--verde-logo); letter-spacing: .5px; }
+
+.wrap { max-width: 980px; margin: 0 auto; padding: 20px; }
+
+.stepper { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
+.stepper button { border: 2px solid var(--verde-logo); background: var(--blanco); color: var(--verde-oscuro); padding: 8px 14px; border-radius: 999px; cursor: pointer; font: inherit; font-weight: 700; }
+.stepper button.on { background: var(--verde-oscuro); border-color: var(--verde-oscuro); color: var(--blanco); }
+
+.card { background: var(--crema); border: 1px solid var(--borde); border-radius: 18px; padding: 20px; margin: 14px 0; }
+.card h2 { margin-top: 0; color: var(--verde-oscuro); }
+.hero { background: var(--verde-oscuro); color: var(--blanco); border-radius: 18px; padding: 20px; margin: 14px 0; }
+.hero h2 { margin: 0 0 6px; }
+
+.badge { display: inline-block; background: var(--verde-logo); color: var(--texto); border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 800; }
+.badge.alerta { background: #f6d58e; }
+
+button.primary { background: var(--verde-oscuro); color: var(--blanco); border: 0; border-radius: 12px; padding: 12px 18px; cursor: pointer; font: inherit; font-weight: 800; margin-top: 8px; }
+button.primary:hover { background: #245646; }
+button.primary:disabled { opacity: .45; cursor: not-allowed; }
+button.secundario { background: var(--blanco); color: var(--verde-oscuro); border: 2px solid var(--verde-oscuro); border-radius: 12px; padding: 10px 16px; cursor: pointer; font: inherit; font-weight: 800; margin-top: 8px; }
+
+textarea, input[type="number"], input[type="text"] { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1.5px solid #b9d7c6; margin: 6px 0; font: inherit; background: var(--blanco); }
+label.check { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-weight: 700; }
+label.check input { width: 20px; height: 20px; accent-color: var(--verde-oscuro); }
+
+.milestone { background: var(--blanco); border: 1px solid var(--borde); border-radius: 14px; padding: 14px; margin: 10px 0; }
+.review { background: var(--crema); border-radius: 12px; padding: 10px 12px; margin-top: 8px; }
 .muted { color: var(--gris); font-size: 14px; }
+.metricas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 12px 0; }
+.metrica { background: var(--blanco); border-radius: 14px; padding: 14px; text-align: center; border: 1px solid var(--borde); }
+.metrica strong { display: block; font-size: 20px; color: var(--verde-oscuro); }
+
+table { width: 100%; border-collapse: collapse; background: var(--blanco); border-radius: 12px; overflow: hidden; }
+th { background: var(--verde-oscuro); color: var(--blanco); text-align: left; padding: 10px; }
+td { padding: 10px; border-bottom: 1px solid var(--borde); }
+a { color: var(--verde-oscuro); font-weight: 700; }
+
+.pie { text-align: center; color: var(--gris); font-size: 13px; padding: 20px 0 30px; }
+
+@media (max-width: 640px) {
+  .wrap { padding: 14px; }
+  .metricas { grid-template-columns: 1fr; }
+  .stepper button { flex: 1 1 45%; font-size: 14px; }
+  table { font-size: 14px; }
+}

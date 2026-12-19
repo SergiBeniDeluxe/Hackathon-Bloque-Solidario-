@@ -1,0 +1,94 @@
+import { useState } from "react";
+import type { Campaign, DonationReceipt, EscrowState, Milestone } from "../types/contracts";
+import { fund, releaseMilestone } from "../blockchain/escrow";
+import { reviewEvidence } from "../services/aiAssistant";
+import { issueReceipt } from "../services/certificate";
+
+type Wallet = { address: string | null; error: string | null; connect: () => void; connectDemo: () => void; connected: boolean };
+
+export function Donacion({ campaign, milestones, setMilestones, escrow, setEscrow, receipts, setReceipts, wallet, onNext }: {
+  campaign: Campaign; milestones: Milestone[]; setMilestones: (m: Milestone[]) => void;
+  escrow: EscrowState; setEscrow: (e: EscrowState) => void;
+  receipts: DonationReceipt[]; setReceipts: (r: DonationReceipt[]) => void;
+  wallet: Wallet; onNext: () => void;
+}) {
+  const [amount, setAmount] = useState(500_000);
+  const [evidence, setEvidence] = useState<Record<string, string>>({});
+  const [msg, setMsg] = useState("");
+  const ms = milestones.length ? milestones : campaign.milestones;
+
+  const donar = () => {
+    if (!wallet.connected) return setMsg("Conecta tu wallet de Testnet primero.");
+    const { state, txHash } = fund(escrow, amount);
+    setEscrow(state);
+    setReceipts([...receipts, issueReceipt(campaign.id, amount, txHash)]);
+    setMsg(`Donación protegida en el escrow. Transacción: ${txHash.slice(0, 10)}…`);
+  };
+
+  const enviarEvidencia = (m: Milestone) => {
+    const text = evidence[m.id] ?? "";
+    const review = reviewEvidence(m, text);
+    setMilestones(ms.map((x) => (x.id === m.id ? { ...x, status: "evidencia_enviada", evidenceHash: "sha256:" + text.length + "-simulado", aiReview: review } : x)));
+  };
+
+  const aprobar = (m: Milestone) => setMilestones(ms.map((x) => (x.id === m.id ? { ...x, status: "aprobado" } : x)));
+
+  const liberar = (m: Milestone) => {
+    try {
+      const { state } = releaseMilestone(escrow, m);
+      setEscrow(state);
+      setMilestones(ms.map((x) => (x.id === m.id ? { ...x, status: "liberado" } : x)));
+      setMsg(`Hito "${m.title}" liberado.`);
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  };
+
+  return (
+    <section className="card">
+      <h2>4. Donación protegida</h2>
+      <p><span className="badge">✔ Donante verificado por la fundación</span></p>
+
+      {!wallet.connected ? (
+        <>
+          <button className="primary" onClick={wallet.connect}>Conectar wallet Varial (Testnet)</button>
+          <button className="secundario" style={{ marginLeft: 8 }} onClick={wallet.connectDemo}>Usar wallet de demostración</button>
+          {wallet.error && <p className="muted">{wallet.error}</p>}
+        </>
+      ) : (
+        <p className="muted">Wallet conectada: {wallet.address}</p>
+      )}
+
+      <h3 style={{ color: "#2e6b57" }}>Donar</h3>
+      <input type="number" value={amount} onChange={(e) => setAmount(Number(e.target.value))} />
+      <button className="primary" onClick={donar}>Donar al escrow</button>
+      <p><strong>En escrow:</strong> ${escrow.fundedCOP.toLocaleString("es-CO")} · <strong>Liberado:</strong> ${escrow.releasedCOP.toLocaleString("es-CO")}</p>
+
+      <h3 style={{ color: "#2e6b57" }}>Hitos</h3>
+      {ms.map((m) => (
+        <div key={m.id} className="milestone">
+          <strong>{m.title}</strong> · ${m.amountCOP.toLocaleString("es-CO")} · <span className="badge">{m.status}</span>
+          {m.status === "pendiente" && (
+            <>
+              <textarea rows={2} placeholder="Describe la evidencia (sin nombres ni cédulas)" value={evidence[m.id] ?? ""}
+                onChange={(e) => setEvidence({ ...evidence, [m.id]: e.target.value })} />
+              <button className="secundario" onClick={() => enviarEvidencia(m)}>Subir evidencia</button>
+            </>
+          )}
+          {m.aiReview && (
+            <div className="review">
+              <span className={"badge " + (m.aiReview.verdict === "coherente" ? "" : "alerta")}>
+                Revisión de IA: {m.aiReview.verdict} ({m.aiReview.score}/100)
+              </span>
+              {m.aiReview.reasons.map((r) => <p key={r} className="muted">· {r}</p>)}
+            </div>
+          )}
+          {m.status === "evidencia_enviada" && <button className="primary" onClick={() => aprobar(m)}>Aprobar (fundación)</button>}
+          {m.status === "aprobado" && <button className="primary" onClick={() => liberar(m)}>Liberar fondos del hito</button>}
+        </div>
+      ))}
+      {msg && <p><strong>{msg}</strong></p>}
+      <button className="primary" onClick={onNext}>Ver transparencia</button>
+    </section>
+  );
+}
