@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ChainBadge } from "../components/ChainBadge";
 import type { Campaign, DonationReceipt, EscrowState, Milestone } from "../types/contracts";
 import { fund, releaseMilestone } from "../blockchain/escrow";
-import { reviewEvidence } from "../services/aiAssistant";
+import { reviewEvidenceRemote } from "../services/aiClient";
 import { issueReceipt } from "../services/certificate";
 import { saveEvidence } from "../services/evidence";
 
@@ -32,7 +32,7 @@ export function Donacion({ campaign, milestones, setMilestones, escrow, setEscro
     try {
       // La evidencia se guarda off-chain y solo su hash se usa como referencia.
       const stored = await saveEvidence(campaign.id, m.id, text);
-      const review = reviewEvidence(m, text);
+      const review = await reviewEvidenceRemote(m, text);
       setMilestones(ms.map((x) => (x.id === m.id ? { ...x, status: "evidencia_enviada", evidenceHash: stored.hash, aiReview: review } : x)));
       setMsg("");
     } catch (e) {
