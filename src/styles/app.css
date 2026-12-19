@@ -128,3 +128,22 @@ input, textarea, select {
 }
 input::placeholder, textarea::placeholder { color: #6b7d75; opacity: 1; }
 input:focus, textarea:focus { outline: 3px solid var(--verde-logo); outline-offset: 1px; }
+
+/* Inicio: presentación de la fundación */
+.hero-grande { padding: 32px 28px; }
+.hero-grande h2 { font-size: 34px; margin: 4px 0 10px; }
+.hero-grande p { font-size: 17px; line-height: 1.55; }
+.kicker { text-transform: uppercase; letter-spacing: 2px; font-weight: 800; color: var(--verde-logo); margin: 0; }
+.acciones { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.cifras { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 12px; }
+.cifra { background: var(--blanco); border-radius: 14px; padding: 14px 10px; text-align: center; border: 1px solid var(--borde); display: flex; flex-direction: column; gap: 6px; }
+.cifra strong { font-size: 24px; color: var(--verde-oscuro); }
+.pilares { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px; }
+.pilar { background: var(--blanco); border-radius: 14px; padding: 14px; border-top: 4px solid var(--verde-logo); }
+.pasos-inicio { padding-left: 20px; line-height: 1.8; }
+.ods { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 760px) {
+  .cifras { grid-template-columns: repeat(2, 1fr); }
+  .pilares { grid-template-columns: 1fr; }
+  .hero-grande h2 { font-size: 26px; }
+}

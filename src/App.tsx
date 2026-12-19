@@ -6,6 +6,7 @@ import { useWallet } from "./hooks/useWallet";
 import { Layout } from "./components/Layout";
 import type { Vista } from "./components/Layout";
 import { AsistenteIA } from "./pages/AsistenteIA";
+import { Inicio } from "./pages/Inicio";
 import { Fortalecimiento } from "./pages/Fortalecimiento";
 import { Habilitacion } from "./pages/Habilitacion";
 import { Campana } from "./pages/Campana";
@@ -14,7 +15,7 @@ import { Transparencia } from "./pages/Transparencia";
 
 export default function App() {
   const [paso, setPaso] = useState(0);
-  const [vista, setVista] = useState<Vista>("recorrido");
+  const [vista, setVista] = useState<Vista>("inicio");
   const [org, setOrg] = useState<Organization>(demoOrg);
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [published, setPublished] = useState(false);
@@ -27,6 +28,7 @@ export default function App() {
 
   return (
     <Layout paso={paso} onPaso={setPaso} vista={vista} onVista={setVista}>
+      {vista === "inicio" ? <Inicio onVista={setVista} /> : null}
       {vista === "asistente" ? <AsistenteIA /> : null}
       {vista === "recorrido" && <>
       {paso === 0 && <Fortalecimiento org={org} setOrg={setOrg} onDone={() => setPaso(1)} />}
