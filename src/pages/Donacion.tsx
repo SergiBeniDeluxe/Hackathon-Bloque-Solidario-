@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { ChainBadge } from "../components/ChainBadge";
 import type { Campaign, DonationReceipt, EscrowState, Milestone } from "../types/contracts";
 import { fund, releaseMilestone } from "../blockchain/escrow";
-import { reviewEvidence } from "../services/aiAssistant";
+import { reviewEvidenceRemote } from "../services/aiClient";
 import { issueReceipt } from "../services/certificate";
 import { saveEvidence } from "../services/evidence";
 
@@ -31,7 +32,7 @@ export function Donacion({ campaign, milestones, setMilestones, escrow, setEscro
     try {
       // La evidencia se guarda off-chain y solo su hash se usa como referencia.
       const stored = await saveEvidence(campaign.id, m.id, text);
-      const review = reviewEvidence(m, text);
+      const review = await reviewEvidenceRemote(m, text);
       setMilestones(ms.map((x) => (x.id === m.id ? { ...x, status: "evidencia_enviada", evidenceHash: stored.hash, aiReview: review } : x)));
       setMsg("");
     } catch (e) {
@@ -55,7 +56,8 @@ export function Donacion({ campaign, milestones, setMilestones, escrow, setEscro
   return (
     <section className="card">
       <h2>4. Donación protegida</h2>
-      <p><span className="badge">✔ Donante verificado por la fundación</span></p>
+      <p><span className="badge">✔ Donante verificado por la fundación</span> <span className="chain escrow">🔒 Tu aporte queda protegido en escrow</span></p>
+      <p className="muted">El dinero no pasa a la organización hasta que cada hito se apruebe. Así se sabe en qué se usa.</p>
 
       {!wallet.connected ? (
         <>
@@ -75,7 +77,7 @@ export function Donacion({ campaign, milestones, setMilestones, escrow, setEscro
       <h3 style={{ color: "#2e6b57" }}>Hitos</h3>
       {ms.map((m) => (
         <div key={m.id} className="milestone">
-          <strong>{m.title}</strong> · ${m.amountCOP.toLocaleString("es-CO")} · <span className="badge">{m.status}</span>
+          <strong>{m.title}</strong> · ${m.amountCOP.toLocaleString("es-CO")} · <span className="badge">{m.status}</span> <ChainBadge kind={m.status === "liberado" ? "liberado" : m.status === "pendiente" ? "pendiente" : "escrow"} />
           {m.status === "pendiente" && (
             <>
               <textarea rows={2} placeholder="Describe la evidencia (sin nombres ni cédulas)" value={evidence[m.id] ?? ""}

@@ -1,0 +1,133 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index df709cf..d46091b 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -26,7 +26,7 @@ export default function App() {
+     <Layout paso={paso} onPaso={setPaso}>
+       {paso === 0 && <Fortalecimiento org={org} setOrg={setOrg} onDone={() => setPaso(1)} />}
+       {paso === 1 && (modulosOk
+-        ? <Habilitacion org={org} setOrg={setOrg} onNext={() => setPaso(2)} />
++        ? <Habilitacion org={org} setOrg={setOrg} wallet={wallet} onNext={() => setPaso(2)} />
+         : <section className="card"><p>Completa los módulos en el paso 1.</p></section>)}
+       {paso === 2 && (org.sello.issued
+         ? <Campana org={org} campaign={campaign} setCampaign={setCampaign} published={published} setPublished={setPublished} onNext={() => setPaso(3)} />
+diff --git a/src/pages/Donacion.tsx b/src/pages/Donacion.tsx
+index 1570dc4..0a4551f 100644
+--- a/src/pages/Donacion.tsx
++++ b/src/pages/Donacion.tsx
+@@ -3,6 +3,7 @@ import type { Campaign, DonationReceipt, EscrowState, Milestone } from "../types
+ import { fund, releaseMilestone } from "../blockchain/escrow";
+ import { reviewEvidence } from "../services/aiAssistant";
+ import { issueReceipt } from "../services/certificate";
++import { saveEvidence } from "../services/evidence";
+ 
+ type Wallet = { address: string | null; error: string | null; connect: () => void; connectDemo: () => void; connected: boolean };
+ 
+@@ -25,10 +26,17 @@ export function Donacion({ campaign, milestones, setMilestones, escrow, setEscro
+     setMsg(`Donación protegida en el escrow. Transacción: ${txHash.slice(0, 10)}…`);
+   };
+ 
+-  const enviarEvidencia = (m: Milestone) => {
++  const enviarEvidencia = async (m: Milestone) => {
+     const text = evidence[m.id] ?? "";
+-    const review = reviewEvidence(m, text);
+-    setMilestones(ms.map((x) => (x.id === m.id ? { ...x, status: "evidencia_enviada", evidenceHash: "sha256:" + text.length + "-simulado", aiReview: review } : x)));
++    try {
++      // La evidencia se guarda off-chain y solo su hash se usa como referencia.
++      const stored = await saveEvidence(campaign.id, m.id, text);
++      const review = reviewEvidence(m, text);
++      setMilestones(ms.map((x) => (x.id === m.id ? { ...x, status: "evidencia_enviada", evidenceHash: stored.hash, aiReview: review } : x)));
++      setMsg("");
++    } catch (e) {
++      setMsg(e instanceof Error ? e.message : "No se pudo guardar la evidencia.");
++    }
+   };
+ 
+   const aprobar = (m: Milestone) => setMilestones(ms.map((x) => (x.id === m.id ? { ...x, status: "aprobado" } : x)));
+@@ -72,7 +80,7 @@ export function Donacion({ campaign, milestones, setMilestones, escrow, setEscro
+             <>
+               <textarea rows={2} placeholder="Describe la evidencia (sin nombres ni cédulas)" value={evidence[m.id] ?? ""}
+                 onChange={(e) => setEvidence({ ...evidence, [m.id]: e.target.value })} />
+-              <button className="secundario" onClick={() => enviarEvidencia(m)}>Subir evidencia</button>
++              <button className="secundario" onClick={() => void enviarEvidencia(m)}>Subir evidencia</button>
+             </>
+           )}
+           {m.aiReview && (
+diff --git a/src/pages/Habilitacion.tsx b/src/pages/Habilitacion.tsx
+index 7383fcc..3eef06a 100644
+--- a/src/pages/Habilitacion.tsx
++++ b/src/pages/Habilitacion.tsx
+@@ -1,17 +1,38 @@
++import { useState } from "react";
+ import type { Organization } from "../types/contracts";
++import { publishSelloRenova } from "../blockchain/sello";
+ 
+-export function Habilitacion({ org, setOrg, onNext }: {
+-  org: Organization; setOrg: (o: Organization) => void; onNext: () => void;
++type Wallet = { address: string | null; connected: boolean };
++
++export function Habilitacion({ org, setOrg, wallet, onNext }: {
++  org: Organization; setOrg: (o: Organization) => void; wallet: Wallet; onNext: () => void;
+ }) {
+-  const otorgar = () =>
+-    setOrg({
+-      ...org,
+-      sello: {
+-        issued: true,
+-        credentialId: "SR-" + Math.random().toString(36).slice(2, 8).toUpperCase(),
+-        txHash: "pendiente-simulado",
+-      },
+-    });
++  const [estado, setEstado] = useState<string>("");
++  const [enviando, setEnviando] = useState(false);
++
++  const otorgar = async () => {
++    const credentialId = "SR-" + Math.random().toString(36).slice(2, 8).toUpperCase();
++    const esDemo = !wallet.connected || (wallet.address ?? "").startsWith("GDEMO");
++
++    // Con la wallet real de la fundación se registra en Testnet; en demo queda simulado.
++    if (esDemo) {
++      setOrg({ ...org, sello: { issued: true, credentialId, txHash: "simulado" } });
++      setEstado("Sello otorgado en modo demostración (sin transacción en Testnet).");
++      return;
++    }
++
++    setEnviando(true);
++    setEstado("Firma la transacción en tu wallet…");
++    try {
++      const { txHash } = await publishSelloRenova({ foundationAddress: wallet.address!, orgId: org.id, credentialId });
++      setOrg({ ...org, sello: { issued: true, credentialId, txHash } });
++      setEstado("Sello Renova registrado en Stellar Testnet.");
++    } catch (e) {
++      setEstado("No se pudo registrar el sello: " + (e instanceof Error ? e.message : "error desconocido"));
++    } finally {
++      setEnviando(false);
++    }
++  };
+ 
+   return (
+     <section className="hero">
+@@ -19,17 +40,21 @@ export function Habilitacion({ org, setOrg, onNext }: {
+       {!org.sello.issued ? (
+         <>
+           <p>La fundación revisa los módulos completados y otorga el sello para habilitar pedidos de fondos.</p>
+-          <button className="primary" style={{ background: "#fff", color: "#2e6b57" }} onClick={otorgar}>
++          <button className="primary" style={{ background: "#fff", color: "#2e6b57" }} disabled={enviando} onClick={otorgar}>
+             Otorgar Sello Renova (fundación)
+           </button>
+         </>
+       ) : (
+         <>
+           <span className="badge">✔ Sello Renova verificado</span>
+-          <p>Identificador anónimo: <strong>{org.sello.credentialId}</strong>. Cualquiera puede verificarlo en la cadena sin ver datos personales.</p>
++          <p>Identificador anónimo: <strong>{org.sello.credentialId}</strong>.</p>
++          {org.sello.txHash && org.sello.txHash !== "simulado" && (
++            <p><a style={{ color: "#fff" }} href={`https://stellar.expert/explorer/testnet/tx/${org.sello.txHash}`} target="_blank" rel="noreferrer">Ver transacción en Testnet</a></p>
++          )}
+           <button className="primary" style={{ background: "#fff", color: "#2e6b57" }} onClick={onNext}>Continuar a la campaña</button>
+         </>
+       )}
++      {estado && <p>{estado}</p>}
+     </section>
+   );
+ }

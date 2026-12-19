@@ -4,6 +4,9 @@ import { demoOrg } from "./mocks/demoData";
 import { createEscrow } from "./blockchain/escrow";
 import { useWallet } from "./hooks/useWallet";
 import { Layout } from "./components/Layout";
+import type { Vista } from "./components/Layout";
+import { AsistenteIA } from "./pages/AsistenteIA";
+import { Inicio } from "./pages/Inicio";
 import { Fortalecimiento } from "./pages/Fortalecimiento";
 import { Habilitacion } from "./pages/Habilitacion";
 import { Campana } from "./pages/Campana";
@@ -12,6 +15,7 @@ import { Transparencia } from "./pages/Transparencia";
 
 export default function App() {
   const [paso, setPaso] = useState(0);
+  const [vista, setVista] = useState<Vista>("inicio");
   const [org, setOrg] = useState<Organization>(demoOrg);
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [published, setPublished] = useState(false);
@@ -23,7 +27,10 @@ export default function App() {
   const modulosOk = Object.values(org.modulesDone).every(Boolean);
 
   return (
-    <Layout paso={paso} onPaso={setPaso}>
+    <Layout paso={paso} onPaso={setPaso} vista={vista} onVista={setVista}>
+      {vista === "inicio" ? <Inicio onVista={setVista} onPaso={setPaso} /> : null}
+      {vista === "asistente" ? <AsistenteIA /> : null}
+      {vista === "recorrido" && <>
       {paso === 0 && <Fortalecimiento org={org} setOrg={setOrg} onDone={() => setPaso(1)} />}
       {paso === 1 && (modulosOk
         ? <Habilitacion org={org} setOrg={setOrg} wallet={wallet} onNext={() => setPaso(2)} />
@@ -36,8 +43,9 @@ export default function App() {
             receipts={receipts} setReceipts={setReceipts} wallet={wallet} onNext={() => setPaso(4)} />
         : <section className="card"><p>Publica la campaña en el paso 3 para recibir donaciones.</p></section>)}
       {paso === 4 && (campaign
-        ? <Transparencia campaign={campaign} escrow={escrow} milestones={milestones} receipts={receipts} />
+        ? <Transparencia campaign={campaign} escrow={escrow} milestones={milestones} receipts={receipts} org={org} publicada={published} />
         : <section className="card"><p>Aún no hay campaña para mostrar.</p></section>)}
+      </>}
     </Layout>
   );
 }
