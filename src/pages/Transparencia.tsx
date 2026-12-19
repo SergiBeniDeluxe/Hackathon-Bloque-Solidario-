@@ -1,9 +1,16 @@
 import type { Campaign, DonationReceipt, EscrowState, Milestone } from "../types/contracts";
 import { explorerLink } from "../blockchain/escrow";
+import { EscrowBarra } from "../components/EscrowBarra";
+import { RegistroStellar } from "../components/RegistroStellar";
+import { Glosario } from "../components/Glosario";
+import { ChainBadge } from "../components/ChainBadge";
+import { construirRegistro } from "../mocks/registroSim";
+import type { Organization } from "../types/contracts";
 
-export function Transparencia({ campaign, escrow, milestones, receipts }: {
-  campaign: Campaign; escrow: EscrowState; milestones: Milestone[]; receipts: DonationReceipt[];
+export function Transparencia({ campaign, escrow, milestones, receipts, org, publicada }: {
+  campaign: Campaign; escrow: EscrowState; milestones: Milestone[]; receipts: DonationReceipt[]; org: Organization; publicada: boolean;
 }) {
+  const eventos = construirRegistro({ org, campaign, publicada, escrow, receipts, milestones });
   const ms = milestones.length ? milestones : campaign.milestones;
   const fmt = (n: number) => "$" + n.toLocaleString("es-CO");
 
@@ -16,14 +23,20 @@ export function Transparencia({ campaign, escrow, milestones, receipts }: {
         <div className="metrica"><span className="muted">Meta</span><strong>{fmt(campaign.goalCOP)}</strong></div>
       </div>
 
+      <EscrowBarra meta={campaign.goalCOP} entro={escrow.fundedCOP} liberado={escrow.releasedCOP} />
+      <Glosario />
+
       <table>
         <thead><tr><th>Hito</th><th>Estado</th><th>Evidencia</th></tr></thead>
         <tbody>
           {ms.map((m) => (
-            <tr key={m.id}><td>{m.title}</td><td>{m.status}</td><td>{m.evidenceHash ?? "—"}</td></tr>
+            <tr key={m.id}><td>{m.title}</td><td>{m.status} <ChainBadge kind={m.status === "liberado" ? "liberado" : m.status === "pendiente" ? "pendiente" : "escrow"} /></td><td>{m.evidenceHash ?? "—"}</td></tr>
           ))}
         </tbody>
       </table>
+
+      <h3 style={{ color: "#2e6b57" }}>Registro público</h3>
+      <RegistroStellar eventos={eventos} />
 
       <h3 style={{ color: "#2e6b57" }}>Transacciones</h3>
       {escrow.txHashes.length === 0 ? (

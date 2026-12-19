@@ -11,6 +11,7 @@ export function Layout({ paso, onPaso, vista, onVista, children }: {
     <>
       <header className="top">
         <Logo size={40} />
+        <span className="red-pill">Red: Stellar Testnet</span>
       </header>
       <div className="wrap">
         <nav className="tabs" aria-label="Secciones">

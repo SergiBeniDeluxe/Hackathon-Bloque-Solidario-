@@ -93,3 +93,27 @@ a { color: var(--verde-oscuro); font-weight: 700; }
 .check-item.bad .icono { background: #c0392b; }
 .borrador { background: var(--blanco); border-radius: 14px; padding: 14px; margin: 12px 0; }
 @media (max-width: 760px) { .grid-2 { grid-template-columns: 1fr; } }
+
+/* Blockchain en la interfaz */
+.red-pill { margin-left: auto; background: var(--verde-logo); color: var(--texto); border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 800; }
+.top { display: flex; align-items: center; gap: 12px; }
+.chain { display: inline-block; border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 800; margin: 4px 4px 4px 0; }
+.chain.escrow { background: #dbeee3; color: var(--verde-oscuro); }
+.chain.verificado { background: var(--verde-logo); color: var(--texto); }
+.chain.liberado { background: var(--verde-oscuro); color: var(--blanco); }
+.chain.pendiente { background: #f6d58e; color: var(--texto); }
+.escrow { margin: 12px 0; }
+.barra { display: flex; height: 18px; border-radius: 999px; overflow: hidden; background: #dbeee3; }
+.seg { height: 100%; transition: width .4s ease; }
+.seg.liberado, .punto.liberado { background: var(--verde-oscuro); }
+.seg.bloqueado, .punto.bloqueado { background: repeating-linear-gradient(45deg, var(--verde-logo), var(--verde-logo) 6px, #9fdcbf 6px, #9fdcbf 12px); }
+.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
+.leyenda { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; margin-top: 8px; }
+.registro { list-style: none; padding: 0; margin: 8px 0; border-left: 3px solid var(--verde-logo); }
+.evento { display: flex; gap: 12px; padding: 10px 0 10px 14px; }
+.icono-ev { flex: 0 0 34px; height: 34px; border-radius: 50%; background: var(--blanco); display: grid; place-items: center; border: 1px solid var(--borde); }
+.huella { font-size: 13px; margin-top: 4px; }
+.huella code { background: var(--blanco); padding: 2px 6px; border-radius: 6px; }
+.glosario { background: var(--blanco); border: 1px solid var(--borde); border-radius: 14px; padding: 12px 16px; margin: 14px 0; }
+.glosario summary { cursor: pointer; font-weight: 800; color: var(--verde-oscuro); }
+.glosario li { margin: 6px 0; }
