@@ -9,6 +9,7 @@
   --texto: #1d3a2f;
   --gris: #5b6e66;
   --borde: #cfe6d9;
+  color-scheme: light;
   font-family: "Nunito", system-ui, sans-serif;
   color: var(--texto);
   background: var(--blanco);
@@ -117,3 +118,13 @@ a { color: var(--verde-oscuro); font-weight: 700; }
 .glosario { background: var(--blanco); border: 1px solid var(--borde); border-radius: 14px; padding: 12px 16px; margin: 14px 0; }
 .glosario summary { cursor: pointer; font-weight: 800; color: var(--verde-oscuro); }
 .glosario li { margin: 6px 0; }
+
+/* Campos de texto: contraste explícito aunque el sistema esté en modo oscuro */
+input, textarea, select {
+  color: var(--texto) !important;
+  background-color: var(--blanco) !important;
+  color-scheme: light;
+  caret-color: var(--verde-oscuro);
+}
+input::placeholder, textarea::placeholder { color: #6b7d75; opacity: 1; }
+input:focus, textarea:focus { outline: 3px solid var(--verde-logo); outline-offset: 1px; }
