@@ -12,7 +12,7 @@ async function llamar<T>(sesion: Sesion, ruta: string, metodo = "GET", cuerpo?: 
       body: cuerpo ? JSON.stringify(cuerpo) : undefined,
     });
   } catch {
-    throw new Error("No hay conexión con el servidor del portal. Ejecuta `npm run dev` para usar el portal.");
+    throw new Error("No hay conexión con el servidor del portal.");
   }
   const data = (await r.json().catch(() => ({}))) as { error?: string };
   if (!r.ok) throw new Error(data.error ?? "Error del servidor del portal.");
@@ -22,6 +22,8 @@ async function llamar<T>(sesion: Sesion, ruta: string, metodo = "GET", cuerpo?: 
 export const portalApi = {
   listarSolicitudes: (s: Sesion) => llamar<Solicitud[]>(s, "/solicitudes"),
   crearSolicitud: (s: Sesion, datos: NuevaSolicitud) => llamar<Solicitud>(s, "/solicitudes", "POST", datos),
+  aprobarSolicitud: (s: Sesion, id: string) => llamar<Solicitud>(s, `/solicitudes/${id}/aprobar`, "POST", {}),
+  rechazarSolicitud: (s: Sesion, id: string, nota: string) => llamar<Solicitud>(s, `/solicitudes/${id}/rechazar`, "POST", { nota }),
   listarEvidencias: (s: Sesion, solicitudId: string) => llamar<Evidencia[]>(s, `/solicitudes/${solicitudId}/evidencias`),
   enviarEvidencia: (s: Sesion, solicitudId: string, datos: NuevaEvidencia) =>
     llamar<Evidencia>(s, `/solicitudes/${solicitudId}/evidencias`, "POST", datos),

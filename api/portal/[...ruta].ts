@@ -2,6 +2,12 @@
 import { portalHandler } from "../../src/api/portalRoutes";
 
 export default async function handler(req: any, res: any) {
-  req.url = (req.url ?? "/").replace(/^\/api\/portal/, "") || "/";
-  return portalHandler(req, res);
+  try {
+    req.url = (req.url ?? "/").replace(/^\/api\/portal/, "") || "/";
+    return await portalHandler(req, res);
+  } catch (e) {
+    res.statusCode = 500;
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify({ error: "Error interno del portal: " + String((e as Error)?.message ?? e) }));
+  }
 }

@@ -1,42 +1,97 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import type { Evidencia, EstadoEvidencia, HitoId, Rol, Solicitud } from "../types/portal";
+import type { Evidencia, EstadoEvidencia, EstadoSolicitud, HitoId, RevisionIA, Rol, Solicitud } from "../types/portal";
 import { portalApi } from "../services/portalClient";
 import type { Sesion } from "../services/portalClient";
 
-const ESTADO_SOL: Record<Solicitud["estado"], string> = {
-  abierta: "Abierta",
+const CATEGORIAS = ["Reciclaje", "Educación ambiental", "Manglares y biodiversidad", "Huertas y compostaje", "Agua y energía", "Otro proyecto verde"];
+const ESTADO_SOL: Record<EstadoSolicitud, string> = {
+  pendiente: "Pendiente de aprobación",
+  abierta: "Abierta a comprobantes",
   con_evidencia: "Con comprobantes por revisar",
-  aprobada: "Aprobada",
+  rechazada: "No aprobada",
 };
-const ESTADO_EVD: Record<Evidencia["estado"], string> = {
-  pendiente: "Pendiente de revisión",
-  aprobada: "Aprobado",
-  rechazada: "Rechazado",
-};
+const ESTADO_EVD: Record<EstadoEvidencia, string> = { pendiente: "Pendiente de revisión", aprobada: "Aprobado", rechazada: "Rechazado" };
 const cop = (n: number) => "$" + n.toLocaleString("es-CO") + " COP";
+const abierta = (s: Solicitud) => s.estado === "abierta" || s.estado === "con_evidencia";
 
 async function sha256Archivo(archivo: File): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", await archivo.arrayBuffer());
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+function RevisionIAView({ r }: { r: RevisionIA }) {
+  return (
+    <div className="resumen-ia">
+      <span className="badge">IA: {r.verdict} · {r.score}/100</span>
+      <ul>{r.reasons.map((x) => <li key={x}>{x}</li>)}</ul>
+    </div>
+  );
+}
+
 function ListaSolicitudes({ lista, seleccion, onSelect }: {
   lista: Solicitud[]; seleccion: string | null; onSelect: (id: string) => void;
 }) {
-  if (lista.length === 0) return <p className="muted">Todavía no hay solicitudes.</p>;
+  if (lista.length === 0) return <p className="muted">No hay solicitudes en esta lista.</p>;
   return (
     <ul className="solicitudes">
       {lista.map((s) => (
         <li key={s.id}>
           <button className={"solicitud " + (seleccion === s.id ? "on" : "")} onClick={() => onSelect(s.id)}>
             <strong>{s.titulo}</strong>
-            <span className="muted">{s.hito} · {cop(s.montoCOP)} · límite {s.fechaLimite}</span>
-            <span className={"badge " + (s.estado === "aprobada" ? "" : "alerta")}>{ESTADO_SOL[s.estado]}</span>
+            <span className="muted">{s.categoria} · {s.hito} · {cop(s.montoCOP)} · límite {s.fechaLimite}</span>
+            <span className={"badge " + (abierta(s) ? "" : "alerta")}>{ESTADO_SOL[s.estado]}</span>
           </button>
         </li>
       ))}
     </ul>
+  );
+}
+
+function FormSolicitud({ sesion, esPropuesta, onCreada }: { sesion: Sesion; esPropuesta: boolean; onCreada: () => void }) {
+  const vacio = { titulo: "", categoria: CATEGORIAS[0], hito: "M1" as HitoId, montoCOP: "", fechaLimite: "", descripcion: "" };
+  const [f, setF] = useState(vacio);
+  const [error, setError] = useState("");
+
+  async function enviar(ev: FormEvent) {
+    ev.preventDefault();
+    setError("");
+    try {
+      await portalApi.crearSolicitud(sesion, {
+        titulo: f.titulo, categoria: f.categoria, hito: f.hito,
+        montoCOP: Number(f.montoCOP), fechaLimite: f.fechaLimite, descripcion: f.descripcion,
+      });
+      setF(vacio);
+      onCreada();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  return (
+    <form className="form-nueva" onSubmit={enviar}>
+      {error && <p className="aviso-error" role="alert">{error}</p>}
+      <label className="campo">Título<input required value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} /></label>
+      <div className="grid-2">
+        <label className="campo">Categoría
+          <select value={f.categoria} onChange={(e) => setF({ ...f, categoria: e.target.value })}>
+            {CATEGORIAS.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
+        <label className="campo">Hito
+          <select value={f.hito} onChange={(e) => setF({ ...f, hito: e.target.value as HitoId })}>
+            <option value="M1">M1</option><option value="M2">M2</option><option value="M3">M3</option>
+          </select>
+        </label>
+        <label className="campo">Monto (COP)<input required type="number" min={1} value={f.montoCOP} onChange={(e) => setF({ ...f, montoCOP: e.target.value })} /></label>
+        <label className="campo">Fecha límite<input required type="date" value={f.fechaLimite} onChange={(e) => setF({ ...f, fechaLimite: e.target.value })} /></label>
+      </div>
+      <label className="campo">
+        {esPropuesta ? "Describe el proyecto: problema, actividad y beneficiarios (mínimo 40 caracteres)" : "Descripción"}
+        <textarea required={esPropuesta} rows={3} value={f.descripcion} onChange={(e) => setF({ ...f, descripcion: e.target.value })} />
+      </label>
+      <button className="cta" type="submit">{esPropuesta ? "Enviar propuesta" : "Publicar solicitud"}</button>
+    </form>
   );
 }
 
@@ -46,69 +101,72 @@ function VistaFundacion({ sesion }: { sesion: Sesion }) {
   const [comprobantes, setComprobantes] = useState<Evidencia[]>([]);
   const [notas, setNotas] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
-  const [nueva, setNueva] = useState({ titulo: "", hito: "M1" as HitoId, montoCOP: "", fechaLimite: "", descripcion: "" });
 
-  const cargarLista = () => portalApi.listarSolicitudes(sesion).then(setLista).catch((e: Error) => setError(e.message));
-  useEffect(() => { void cargarLista(); }, []);
+  const cargar = () => portalApi.listarSolicitudes(sesion).then(setLista).catch((e: Error) => setError(e.message));
+  useEffect(() => { void cargar(); }, []);
   useEffect(() => {
     if (!seleccion) return;
     portalApi.listarEvidencias(sesion, seleccion).then(setComprobantes).catch((e: Error) => setError(e.message));
   }, [seleccion]);
 
-  async function crear(ev: FormEvent) {
-    ev.preventDefault();
+  async function accion(fn: () => Promise<unknown>) {
+    setError("");
+    try { await fn(); await cargar(); } catch (e) { setError((e as Error).message); }
+  }
+
+  async function decidirComprobante(c: Evidencia, decision: EstadoEvidencia) {
     setError("");
     try {
-      await portalApi.crearSolicitud(sesion, { ...nueva, montoCOP: Number(nueva.montoCOP) });
-      setNueva({ titulo: "", hito: "M1", montoCOP: "", fechaLimite: "", descripcion: "" });
-      await cargarLista();
+      await portalApi.decidir(sesion, c.id, decision, notas[c.id] ?? "");
+      setComprobantes(await portalApi.listarEvidencias(sesion, c.solicitudId));
     } catch (e) {
       setError((e as Error).message);
     }
   }
 
-  async function decidir(ev: Evidencia, decision: EstadoEvidencia) {
-    setError("");
-    try {
-      await portalApi.decidir(sesion, ev.id, decision, notas[ev.id] ?? "");
-      setComprobantes(await portalApi.listarEvidencias(sesion, ev.solicitudId));
-      await cargarLista();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-
-  const pendientes = comprobantes.filter((c) => c.estado === "pendiente").length;
+  const propuestas = lista.filter((s) => s.estado === "pendiente");
+  const activas = lista.filter(abierta);
   const seleccionada = lista.find((s) => s.id === seleccion) ?? null;
+  const porRevisar = comprobantes.filter((c) => c.estado === "pendiente").length;
 
   return (
     <section className="portal-vista">
       <div className="cifras portal-cifras">
-        <div className="cifra"><strong>{lista.length}</strong><span>solicitudes</span></div>
+        <div className="cifra"><strong>{propuestas.length}</strong><span>propuestas por aprobar</span></div>
+        <div className="cifra"><strong>{activas.length}</strong><span>solicitudes activas</span></div>
         <div className="cifra"><strong>{lista.filter((s) => s.estado === "con_evidencia").length}</strong><span>con comprobantes</span></div>
-        <div className="cifra"><strong>{lista.filter((s) => s.estado === "aprobada").length}</strong><span>aprobadas</span></div>
       </div>
       {error && <p className="aviso-error" role="alert">{error}</p>}
 
+      <div className="card">
+        <h3>Propuestas de usuarios por aprobar</h3>
+        {propuestas.length === 0 && <p className="muted">No hay propuestas pendientes.</p>}
+        <ul className="comprobantes">
+          {propuestas.map((p) => (
+            <li key={p.id} className="comprobante">
+              <div className="comprobante-head">
+                <strong>{p.titulo}</strong>
+                <span className="badge alerta">{ESTADO_SOL.pendiente}</span>
+              </div>
+              <p className="muted">{p.categoria} · {p.hito} · {cop(p.montoCOP)} · límite {p.fechaLimite} · propuesta por {p.creadaPor}</p>
+              <p>{p.descripcion}</p>
+              {p.revisionIA && <RevisionIAView r={p.revisionIA} />}
+              <div className="decision">
+                <input placeholder="Nota para el usuario (si rechazas)" value={notas[p.id] ?? ""} onChange={(e) => setNotas({ ...notas, [p.id]: e.target.value })} />
+                <button className="cta" onClick={() => void accion(() => portalApi.aprobarSolicitud(sesion, p.id))}>Aprobar proyecto</button>
+                <button className="cta secundario" onClick={() => void accion(() => portalApi.rechazarSolicitud(sesion, p.id, notas[p.id] ?? ""))}>Rechazar</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+
       <div className="dos-col">
         <div className="card">
-          <h3>Solicitudes</h3>
-          <ListaSolicitudes lista={lista} seleccion={seleccion} onSelect={setSeleccion} />
-          <form className="form-nueva" onSubmit={crear}>
-            <h4>Nueva solicitud</h4>
-            <label className="campo">Título<input required value={nueva.titulo} onChange={(e) => setNueva({ ...nueva, titulo: e.target.value })} /></label>
-            <div className="grid-2">
-              <label className="campo">Hito
-                <select value={nueva.hito} onChange={(e) => setNueva({ ...nueva, hito: e.target.value as HitoId })}>
-                  <option value="M1">M1</option><option value="M2">M2</option><option value="M3">M3</option>
-                </select>
-              </label>
-              <label className="campo">Monto (COP)<input required type="number" min={1} value={nueva.montoCOP} onChange={(e) => setNueva({ ...nueva, montoCOP: e.target.value })} /></label>
-            </div>
-            <label className="campo">Fecha límite<input required type="date" value={nueva.fechaLimite} onChange={(e) => setNueva({ ...nueva, fechaLimite: e.target.value })} /></label>
-            <label className="campo">Descripción<textarea rows={2} value={nueva.descripcion} onChange={(e) => setNueva({ ...nueva, descripcion: e.target.value })} /></label>
-            <button className="cta" type="submit">Publicar solicitud</button>
-          </form>
+          <h3>Solicitudes activas</h3>
+          <ListaSolicitudes lista={activas} seleccion={seleccion} onSelect={setSeleccion} />
+          <h4>Nueva solicitud de la fundación</h4>
+          <FormSolicitud sesion={sesion} esPropuesta={false} onCreada={() => void cargar()} />
         </div>
 
         <div className="card">
@@ -116,14 +174,14 @@ function VistaFundacion({ sesion }: { sesion: Sesion }) {
           {seleccionada && (
             <>
               <h3>{seleccionada.titulo}</h3>
-              <p className="muted">{seleccionada.hito} · {cop(seleccionada.montoCOP)} · {ESTADO_SOL[seleccionada.estado]} · {pendientes} por revisar</p>
+              <p className="muted">{seleccionada.categoria} · {seleccionada.hito} · {cop(seleccionada.montoCOP)} · {porRevisar} comprobantes por revisar</p>
               {comprobantes.length === 0 && <p className="muted">Aún no hay comprobantes para esta solicitud.</p>}
               <ul className="comprobantes">
                 {comprobantes.map((c) => (
                   <li key={c.id} className="comprobante">
                     <div className="comprobante-head">
                       <strong>{c.proveedor}</strong>
-                      <span className={"badge " + (c.estado === "aprobada" ? "" : c.estado === "rechazada" ? "alerta" : "")}>{ESTADO_EVD[c.estado]}</span>
+                      <span className={"badge " + (c.estado === "pendiente" ? "" : c.estado === "rechazada" ? "alerta" : "")}>{ESTADO_EVD[c.estado]}</span>
                     </div>
                     <dl className="datos">
                       <dt>NIT</dt><dd>{c.nit || "—"}</dd>
@@ -133,16 +191,13 @@ function VistaFundacion({ sesion }: { sesion: Sesion }) {
                       <dt>Huella del archivo</dt><dd className="hash">{c.hashArchivo ? c.hashArchivo.slice(0, 16) + "…" : "Sin archivo"}</dd>
                     </dl>
                     <p className="muted">{c.descripcion}</p>
-                    <div className="resumen-ia">
-                      <span className="badge">IA: {c.revisionIA.verdict} · {c.revisionIA.score}/100</span>
-                      <ul>{c.revisionIA.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
-                    </div>
+                    <RevisionIAView r={c.revisionIA} />
                     {c.notaFundacion && <p className="muted">Nota de la fundación: {c.notaFundacion}</p>}
                     {c.estado === "pendiente" && (
                       <div className="decision">
                         <input placeholder="Nota para el usuario (opcional)" value={notas[c.id] ?? ""} onChange={(e) => setNotas({ ...notas, [c.id]: e.target.value })} />
-                        <button className="cta" onClick={() => void decidir(c, "aprobada")}>Aprobar</button>
-                        <button className="cta secundario" onClick={() => void decidir(c, "rechazada")}>Rechazar</button>
+                        <button className="cta" onClick={() => void decidirComprobante(c, "aprobada")}>Aprobar desembolso</button>
+                        <button className="cta secundario" onClick={() => void decidirComprobante(c, "rechazada")}>Rechazar</button>
                       </div>
                     )}
                   </li>
@@ -160,21 +215,23 @@ function VistaUsuario({ sesion }: { sesion: Sesion }) {
   const [lista, setLista] = useState<Solicitud[]>([]);
   const [seleccion, setSeleccion] = useState<string | null>(null);
   const [misComprobantes, setMisComprobantes] = useState<Evidencia[]>([]);
+  const [proponiendo, setProponiendo] = useState(false);
   const [error, setError] = useState("");
   const [aviso, setAviso] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [form, setForm] = useState({ proveedor: "", nit: "", fecha: "", concepto: "", totalCOP: "", descripcion: "" });
   const [archivo, setArchivo] = useState<File | null>(null);
 
-  useEffect(() => {
-    portalApi.listarSolicitudes(sesion).then(setLista).catch((e: Error) => setError(e.message));
-  }, []);
+  const cargar = () => portalApi.listarSolicitudes(sesion).then(setLista).catch((e: Error) => setError(e.message));
+  useEffect(() => { void cargar(); }, []);
   useEffect(() => {
     if (!seleccion) return;
     portalApi.listarEvidencias(sesion, seleccion).then(setMisComprobantes).catch((e: Error) => setError(e.message));
   }, [seleccion]);
 
-  const seleccionada = lista.find((s) => s.id === seleccion) ?? null;
+  const abiertas = lista.filter(abierta);
+  const mias = lista.filter((s) => s.origen === "usuario" && s.creadaPor === sesion.usuario);
+  const seleccionada = abiertas.find((s) => s.id === seleccion) ?? null;
 
   async function enviar(ev: FormEvent) {
     ev.preventDefault();
@@ -188,8 +245,7 @@ function VistaUsuario({ sesion }: { sesion: Sesion }) {
       setForm({ proveedor: "", nit: "", fecha: "", concepto: "", totalCOP: "", descripcion: "" });
       setArchivo(null);
       setMisComprobantes(await portalApi.listarEvidencias(sesion, seleccion));
-      setLista(await portalApi.listarSolicitudes(sesion));
-      setAviso("Comprobante enviado. La IA ya hizo una revisión preliminar; la fundación decide la aprobación final.");
+      setAviso("Comprobante enviado. La IA hizo una revisión preliminar; la fundación decide el desembolso.");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -200,15 +256,37 @@ function VistaUsuario({ sesion }: { sesion: Sesion }) {
   return (
     <section className="portal-vista">
       {error && <p className="aviso-error" role="alert">{error}</p>}
+
+      <div className="card">
+        <h3>Proyectos abiertos para donación</h3>
+        <p className="muted">Proyectos verdes aprobados por la fundación. Elige uno para enviar tus comprobantes de gasto.</p>
+        <ListaSolicitudes lista={abiertas} seleccion={seleccion} onSelect={(id) => { setSeleccion(id); setAviso(""); }} />
+      </div>
+
       <div className="dos-col">
         <div className="card">
-          <h3>Solicitudes abiertas</h3>
-          <p className="muted">Elige una solicitud para ver su estado y enviar tus comprobantes de gasto.</p>
-          <ListaSolicitudes lista={lista} seleccion={seleccion} onSelect={(id) => { setSeleccion(id); setAviso(""); }} />
+          <h3>Mis propuestas</h3>
+          {mias.length === 0 && <p className="muted">Aún no has propuesto un proyecto.</p>}
+          <ul className="comprobantes">
+            {mias.map((p) => (
+              <li key={p.id} className="comprobante">
+                <div className="comprobante-head">
+                  <strong>{p.titulo}</strong>
+                  <span className={"badge " + (p.estado === "rechazada" ? "alerta" : "")}>{ESTADO_SOL[p.estado]}</span>
+                </div>
+                {p.notaFundacion && <p>Nota de la fundación: {p.notaFundacion}</p>}
+                {p.revisionIA && <RevisionIAView r={p.revisionIA} />}
+              </li>
+            ))}
+          </ul>
+          <button className="cta secundario" onClick={() => setProponiendo(!proponiendo)}>
+            {proponiendo ? "Cerrar formulario" : "Proponer un proyecto verde"}
+          </button>
+          {proponiendo && <FormSolicitud sesion={sesion} esPropuesta onCreada={() => { setProponiendo(false); void cargar(); }} />}
         </div>
 
         <div className="card">
-          {!seleccionada && <p className="muted">Selecciona una solicitud para empezar.</p>}
+          {!seleccionada && <p className="muted">Selecciona un proyecto abierto para enviar comprobantes.</p>}
           {seleccionada && (
             <>
               <h3>Enviar comprobante</h3>
@@ -224,22 +302,21 @@ function VistaUsuario({ sesion }: { sesion: Sesion }) {
                 <label className="campo">Describe qué se compró y para qué (sin datos personales)
                   <textarea required rows={3} value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} />
                 </label>
-                <label className="campo">Archivo de la factura (opcional)
-                  <input type="file" accept="image/*,application/pdf" onChange={(e) => setArchivo(e.target.files?.[0] ?? null)} />
+                <label className="campo">Factura electrónica o archivo (opcional)
+                  <input type="file" accept="image/*,application/pdf,.xml" onChange={(e) => setArchivo(e.target.files?.[0] ?? null)} />
                 </label>
                 <p className="muted">El archivo no se sube: solo se registra su huella digital (SHA-256) para comprobar que no cambió.</p>
                 <button className="cta" type="submit" disabled={enviando}>{enviando ? "Enviando…" : "Enviar comprobante"}</button>
               </form>
               {aviso && <p className="aviso-ok" role="status">{aviso}</p>}
-
-              <h4>Mis comprobantes en esta solicitud</h4>
+              <h4>Mis comprobantes en este proyecto</h4>
               {misComprobantes.length === 0 && <p className="muted">Todavía no has enviado comprobantes aquí.</p>}
               <ul className="comprobantes">
                 {misComprobantes.map((c) => (
                   <li key={c.id} className="comprobante">
                     <div className="comprobante-head">
                       <strong>{c.proveedor} · {cop(c.totalCOP)}</strong>
-                      <span className={"badge " + (c.estado === "aprobada" ? "" : c.estado === "rechazada" ? "alerta" : "")}>{ESTADO_EVD[c.estado]}</span>
+                      <span className={"badge " + (c.estado === "rechazada" ? "alerta" : "")}>{ESTADO_EVD[c.estado]}</span>
                     </div>
                     <p className="muted">{c.concepto} · {c.fecha}</p>
                     {c.notaFundacion && <p>Nota de la fundación: {c.notaFundacion}</p>}
@@ -258,27 +335,39 @@ export function Portal() {
   const [rol, setRol] = useState<Rol | null>(null);
   const [usuario, setUsuario] = useState("Usuario demo");
 
-  return (
-    <section className="card portal">
-      <h2>Portal de solicitudes</h2>
-      <p className="muted">Acceso de demostración: elige cómo entrar. No pide contraseña.</p>
-      <div className="portal-roles">
-        <button className={"rol-btn " + (rol === "fundacion" ? "on" : "")} onClick={() => setRol("fundacion")}>
-          <strong>Fundación</strong>
-          <span>Crea solicitudes y revisa cada comprobante</span>
-        </button>
-        <button className={"rol-btn " + (rol === "usuario" ? "on" : "")} onClick={() => setRol("usuario")}>
-          <strong>Usuario</strong>
-          <span>Ve las solicitudes y envía sus comprobantes de gasto</span>
-        </button>
-      </div>
-      {rol === "usuario" && (
-        <label className="campo">Tu nombre (para identificar tus comprobantes)
+  if (!rol) {
+    return (
+      <section className="card portal">
+        <h2>Ingreso</h2>
+        <p className="muted">Acceso de demostración: elige tu tipo de cuenta. No pide contraseña.</p>
+        <div className="portal-roles">
+          <button className="rol-btn" onClick={() => setRol("fundacion")}>
+            <strong>Fundación (administrador)</strong>
+            <span>Revisa propuestas, solicitudes y comprobantes con apoyo de IA, y aprueba los desembolsos</span>
+          </button>
+          <button className="rol-btn" onClick={() => setRol("usuario")}>
+            <strong>Usuario</strong>
+            <span>Explora proyectos verdes, propone uno nuevo y envía sus comprobantes de gasto</span>
+          </button>
+        </div>
+        <label className="campo">Tu nombre (para identificar tus propuestas y comprobantes)
           <input value={usuario} onChange={(e) => setUsuario(e.target.value)} />
         </label>
-      )}
-      {rol === "fundacion" && <VistaFundacion sesion={{ rol: "fundacion", usuario: "fundacion" }} />}
-      {rol === "usuario" && <VistaUsuario sesion={{ rol: "usuario", usuario: usuario.trim() || "usuario-demo" }} />}
+      </section>
+    );
+  }
+
+  const sesion: Sesion = rol === "fundacion"
+    ? { rol, usuario: "fundacion" }
+    : { rol, usuario: usuario.trim() || "usuario-demo" };
+
+  return (
+    <section className="card portal">
+      <div className="portal-cabecera">
+        <h2>{rol === "fundacion" ? "Panel de la fundación" : "Espacio de usuarios"}</h2>
+        <button className="cta secundario" onClick={() => setRol(null)}>Cerrar sesión</button>
+      </div>
+      {rol === "fundacion" ? <VistaFundacion sesion={sesion} /> : <VistaUsuario sesion={sesion} />}
     </section>
   );
 }

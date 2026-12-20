@@ -1,8 +1,8 @@
-// Almacén del backend de demostración. Guarda en data/portal.json (solo servidor de desarrollo),
-// así los datos sobreviven a reinicios. En producción se reemplaza por una base de datos.
+// Almacén del portal en memoria. En Vercel cada instancia tiene su propia memoria y los datos
+// se reinician al redeployar; para persistencia real hace falta una base de datos.
 import type { Milestone } from "../types/contracts";
 import type { Evidencia, EstadoEvidencia, HitoId, NuevaEvidencia, NuevaSolicitud, Solicitud } from "../types/portal";
-import { reviewEvidence } from "../services/aiAssistant";
+import { reviewEvidence, revisarPropuesta } from "../services/aiAssistant";
 import { detectPII } from "../services/evidence";
 import { revisarEvidenciaIA } from "./reviewHandler";
 
@@ -14,154 +14,129 @@ export class PortalError extends Error {
   }
 }
 
-type Fs = {
-  existsSync(p: string): boolean;
-  readFileSync(p: string, enc: string): string;
-  writeFileSync(p: string, data: string): void;
-  mkdirSync(p: string, opts: { recursive: boolean }): void;
-};
-type Datos = { solicitudes: Solicitud[]; evidencias: Evidencia[]; contadores: Record<string, number> };
-
 const HITOS: HitoId[] = ["M1", "M2", "M3"];
-const SEMILLA: Datos = {
-  solicitudes: [
-    { id: "SOL-0001", titulo: "Compra de tambores para el taller", descripcion: "Instrumentos para el grupo de la escuela de música.", hito: "M1", montoCOP: 500000, fechaLimite: "2026-12-31", estado: "abierta", creadaEn: "2026-12-19T09:00:00.000Z" },
-    { id: "SOL-0002", titulo: "Equipo de sonido para las presentaciones", descripcion: "Parlantes y micrófono para la presentación de cierre.", hito: "M2", montoCOP: 250000, fechaLimite: "2027-01-15", estado: "abierta", creadaEn: "2026-12-19T09:05:00.000Z" },
-  ],
-  evidencias: [],
-  contadores: { SOL: 3, EVD: 1 },
-};
+const SEMILLA: Solicitud[] = [
+  { id: "SOL-0001", titulo: "Compra de tambores para el taller", descripcion: "Instrumentos para el grupo de la escuela de música.", categoria: "Educación ambiental", hito: "M1", montoCOP: 500000, fechaLimite: "2026-12-31", estado: "abierta", origen: "fundacion", creadaPor: "fundacion", creadaEn: "2026-12-19T09:00:00.000Z", revisionIA: null, notaFundacion: null },
+  { id: "SOL-0002", titulo: "Equipo de sonido para las presentaciones", descripcion: "Parlantes y micrófono para la presentación de cierre.", categoria: "Educación ambiental", hito: "M2", montoCOP: 250000, fechaLimite: "2027-01-15", estado: "abierta", origen: "fundacion", creadaPor: "fundacion", creadaEn: "2026-12-19T09:05:00.000Z", revisionIA: null, notaFundacion: null },
+];
 
-let datos: Datos | null = null;
-let fsMod: Fs | null = null;
-let rutaArchivo = "";
-
-// Carga Node solo en tiempo de ejecución (sin tipos de Node en el proyecto).
-async function prepararAlmacen(): Promise<void> {
-  if (datos) return;
-  try {
-    const nombreFs = "node:" + "fs";
-    const nombrePath = "node:" + "path";
-    fsMod = (await import(/* @vite-ignore */ nombreFs)) as Fs;
-    const path = (await import(/* @vite-ignore */ nombrePath)) as { join(...p: string[]): string };
-    const cwd = (globalThis as unknown as { process?: { cwd(): string } }).process?.cwd() ?? ".";
-    rutaArchivo = path.join(cwd, "data", "portal.json");
-    if (fsMod.existsSync(rutaArchivo)) {
-      datos = JSON.parse(fsMod.readFileSync(rutaArchivo, "utf8")) as Datos;
-      return;
-    }
-  } catch {
-    fsMod = null; // sin acceso a disco: los datos quedan solo en memoria
-  }
-  datos = structuredClone(SEMILLA);
-}
-
-async function guardar(): Promise<void> {
-  if (!fsMod || !datos) return;
-  try {
-    const dir = rutaArchivo.slice(0, rutaArchivo.lastIndexOf("/"));
-    fsMod.mkdirSync(dir, { recursive: true });
-    fsMod.writeFileSync(rutaArchivo, JSON.stringify(datos, null, 2));
-  } catch {
-    // Si no se puede escribir, la demo sigue funcionando en memoria.
-  }
-}
-
-async function almacen(): Promise<Datos> {
-  await prepararAlmacen();
-  return datos as Datos;
-}
+let solicitudes: Solicitud[] = JSON.parse(JSON.stringify(SEMILLA));
+let evidencias: Evidencia[] = [];
+const contadores: Record<string, number> = { SOL: 3, EVD: 1 };
+const nuevoId = (prefijo: string) => `${prefijo}-${String(contadores[prefijo]++).padStart(4, "0")}`;
 
 function requerir(condicion: boolean, mensaje: string) {
   if (!condicion) throw new PortalError(400, mensaje);
 }
 
-const nuevoId = (d: Datos, prefijo: string) => `${prefijo}-${String(d.contadores[prefijo]++).padStart(4, "0")}`;
-
-function buscarSolicitud(d: Datos, id: string): Solicitud {
-  const s = d.solicitudes.find((x) => x.id === id);
+function buscarSolicitud(id: string): Solicitud {
+  const s = solicitudes.find((x) => x.id === id);
   if (!s) throw new PortalError(404, "No existe la solicitud.");
   return s;
 }
 
-export async function listarSolicitudes(): Promise<Solicitud[]> {
-  return [...(await almacen()).solicitudes];
+const esFecha = (f: string | undefined) => /^\d{4}-\d{2}-\d{2}$/.test(f ?? "");
+
+// La fundación ve todo. El usuario ve los proyectos abiertos y sus propias propuestas.
+export async function listarSolicitudes(rol: string, usuario: string): Promise<Solicitud[]> {
+  if (rol === "fundacion") return [...solicitudes];
+  return solicitudes.filter((s) => (s.estado !== "pendiente" && s.estado !== "rechazada") || s.creadaPor === usuario);
 }
 
-export async function crearSolicitud(datosNuevos: NuevaSolicitud): Promise<Solicitud> {
-  const d = await almacen();
-  requerir(!!datosNuevos.titulo?.trim(), "Falta el título de la solicitud.");
-  requerir(HITOS.includes(datosNuevos.hito), "El hito debe ser M1, M2 o M3.");
-  requerir(Number.isFinite(datosNuevos.montoCOP) && datosNuevos.montoCOP > 0, "El monto debe ser mayor a cero.");
-  requerir(/^\d{4}-\d{2}-\d{2}$/.test(datosNuevos.fechaLimite ?? ""), "La fecha límite debe tener formato AAAA-MM-DD.");
+// Fundación: crea solicitudes abiertas. Usuario: propone un proyecto que queda pendiente de aprobación.
+export async function crearSolicitud(rol: string, usuario: string, datos: NuevaSolicitud): Promise<Solicitud> {
+  requerir(!!datos.titulo?.trim(), "Falta el título.");
+  requerir(HITOS.includes(datos.hito), "El hito debe ser M1, M2 o M3.");
+  requerir(Number.isFinite(datos.montoCOP) && datos.montoCOP > 0, "El monto debe ser mayor a cero.");
+  requerir(esFecha(datos.fechaLimite), "La fecha límite debe tener formato AAAA-MM-DD.");
+  const descripcion = (datos.descripcion ?? "").trim();
+  const esFundacion = rol === "fundacion";
+  if (!esFundacion) requerir(descripcion.length >= 40, "Describe el proyecto con al menos 40 caracteres: qué harán y para quién.");
+  const issues = detectPII(`${datos.titulo} ${descripcion}`);
+  if (issues.length) throw new PortalError(422, "El texto contiene datos personales: " + issues.join(" "));
+
+  const monto = Math.round(datos.montoCOP);
   const solicitud: Solicitud = {
-    id: nuevoId(d, "SOL"),
-    titulo: datosNuevos.titulo.trim().slice(0, 120),
-    descripcion: (datosNuevos.descripcion ?? "").trim().slice(0, 600),
-    hito: datosNuevos.hito,
-    montoCOP: Math.round(datosNuevos.montoCOP),
-    fechaLimite: datosNuevos.fechaLimite,
-    estado: "abierta",
+    id: nuevoId("SOL"),
+    titulo: datos.titulo.trim().slice(0, 120),
+    descripcion: descripcion.slice(0, 600),
+    categoria: (datos.categoria ?? "Otro proyecto verde").slice(0, 80),
+    hito: datos.hito,
+    montoCOP: monto,
+    fechaLimite: datos.fechaLimite,
+    estado: esFundacion ? "abierta" : "pendiente",
+    origen: esFundacion ? "fundacion" : "usuario",
+    creadaPor: esFundacion ? "fundacion" : usuario,
     creadaEn: new Date().toISOString(),
+    revisionIA: esFundacion ? null : revisarPropuesta(datos.titulo, descripcion, monto),
+    notaFundacion: null,
   };
-  d.solicitudes.push(solicitud);
-  await guardar();
+  solicitudes.push(solicitud);
   return solicitud;
+}
+
+export async function aprobarSolicitud(id: string): Promise<Solicitud> {
+  const s = buscarSolicitud(id);
+  requerir(s.estado === "pendiente", "Solo se aprueban propuestas pendientes.");
+  s.estado = "abierta";
+  return s;
+}
+
+export async function rechazarSolicitud(id: string, nota: string): Promise<Solicitud> {
+  const s = buscarSolicitud(id);
+  requerir(s.estado === "pendiente", "Solo se rechazan propuestas pendientes.");
+  s.estado = "rechazada";
+  s.notaFundacion = nota.trim().slice(0, 300) || null;
+  return s;
 }
 
 // La fundación ve todos los comprobantes; el usuario solo los suyos.
 export async function listarEvidencias(solicitudId: string, rol: string, usuario: string): Promise<Evidencia[]> {
-  const d = await almacen();
-  buscarSolicitud(d, solicitudId);
-  return d.evidencias.filter((e) => e.solicitudId === solicitudId && (rol === "fundacion" || e.usuario === usuario));
+  buscarSolicitud(solicitudId);
+  return evidencias.filter((e) => e.solicitudId === solicitudId && (rol === "fundacion" || e.usuario === usuario));
 }
 
-export async function enviarEvidencia(solicitudId: string, usuario: string, datosNuevos: NuevaEvidencia): Promise<Evidencia> {
-  const d = await almacen();
-  const solicitud = buscarSolicitud(d, solicitudId);
-  requerir(solicitud.estado !== "aprobada", "Esta solicitud ya está aprobada.");
-  requerir(!!datosNuevos.proveedor?.trim(), "Falta el nombre del proveedor.");
-  requerir(!!datosNuevos.concepto?.trim(), "Falta el concepto del gasto.");
-  requerir(/^\d{4}-\d{2}-\d{2}$/.test(datosNuevos.fecha ?? ""), "La fecha debe tener formato AAAA-MM-DD.");
-  requerir(Number.isFinite(datosNuevos.totalCOP) && datosNuevos.totalCOP > 0, "El total debe ser mayor a cero.");
-  requerir((datosNuevos.descripcion ?? "").trim().length >= 20, "Describe el gasto con al menos 20 caracteres.");
-  const issues = detectPII(`${datosNuevos.descripcion} ${datosNuevos.concepto}`);
+export async function enviarEvidencia(solicitudId: string, usuario: string, datos: NuevaEvidencia): Promise<Evidencia> {
+  const solicitud = buscarSolicitud(solicitudId);
+  requerir(solicitud.estado === "abierta" || solicitud.estado === "con_evidencia", "Esta solicitud no está recibiendo comprobantes.");
+  requerir(!!datos.proveedor?.trim(), "Falta el nombre del proveedor.");
+  requerir(!!datos.concepto?.trim(), "Falta el concepto del gasto.");
+  requerir(esFecha(datos.fecha), "La fecha debe tener formato AAAA-MM-DD.");
+  requerir(Number.isFinite(datos.totalCOP) && datos.totalCOP > 0, "El total debe ser mayor a cero.");
+  requerir((datos.descripcion ?? "").trim().length >= 20, "Describe el gasto con al menos 20 caracteres.");
+  const issues = detectPII(`${datos.descripcion} ${datos.concepto}`);
   if (issues.length) throw new PortalError(422, "El texto contiene datos personales: " + issues.join(" "));
 
-  const texto = `${datosNuevos.descripcion} ${datosNuevos.concepto}`;
+  const texto = `${datos.descripcion} ${datos.concepto}`;
   const milestone: Milestone = { id: solicitud.hito, title: solicitud.titulo, amountCOP: solicitud.montoCOP, status: "evidencia_enviada" };
   // Primero Claude (si el servidor tiene clave); si no, revisión local por reglas.
   const revisionIA = (await revisarEvidenciaIA(solicitud.titulo, solicitud.montoCOP, texto)) ?? reviewEvidence(milestone, texto);
   const evidencia: Evidencia = {
-    id: nuevoId(d, "EVD"),
+    id: nuevoId("EVD"),
     solicitudId,
     usuario,
-    proveedor: datosNuevos.proveedor.trim().slice(0, 120),
-    nit: (datosNuevos.nit ?? "").trim().slice(0, 20),
-    fecha: datosNuevos.fecha,
-    concepto: datosNuevos.concepto.trim().slice(0, 200),
-    totalCOP: Math.round(datosNuevos.totalCOP),
-    descripcion: datosNuevos.descripcion.trim().slice(0, 1000),
-    hashArchivo: datosNuevos.hashArchivo ?? null,
+    proveedor: datos.proveedor.trim().slice(0, 120),
+    nit: (datos.nit ?? "").trim().slice(0, 20),
+    fecha: datos.fecha,
+    concepto: datos.concepto.trim().slice(0, 200),
+    totalCOP: Math.round(datos.totalCOP),
+    descripcion: datos.descripcion.trim().slice(0, 1000),
+    hashArchivo: datos.hashArchivo ?? null,
     estado: "pendiente",
     revisionIA,
     notaFundacion: null,
     enviadaEn: new Date().toISOString(),
   };
-  d.evidencias.push(evidencia);
+  evidencias.push(evidencia);
   if (solicitud.estado === "abierta") solicitud.estado = "con_evidencia";
-  await guardar();
   return evidencia;
 }
 
 export async function decidirEvidencia(evidenciaId: string, decision: EstadoEvidencia, nota: string): Promise<Evidencia> {
-  const d = await almacen();
   requerir(decision === "aprobada" || decision === "rechazada", "La decisión debe ser aprobada o rechazada.");
-  const evidencia = d.evidencias.find((e) => e.id === evidenciaId);
+  const evidencia = evidencias.find((e) => e.id === evidenciaId);
   if (!evidencia) throw new PortalError(404, "No existe el comprobante.");
   evidencia.estado = decision;
   evidencia.notaFundacion = nota.trim().slice(0, 300) || null;
-  if (decision === "aprobada") buscarSolicitud(d, evidencia.solicitudId).estado = "aprobada";
-  await guardar();
   return evidencia;
 }
