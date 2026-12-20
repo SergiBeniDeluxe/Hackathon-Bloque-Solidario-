@@ -44,3 +44,18 @@ export function draftCampaign(idea: string, goalCOP: number): Partial<Campaign> 
     notes: ["Reparto sugerido 50/25/25. Ajusta los entregables a lo que la organización realmente comprará o ejecutará."],
   };
 }
+
+const PALABRAS_AMBIENTALES = ["reciclaj", "ambient", "verde", "manglar", "residuo", "árbol", "arbol", "agua", "energ", "compost", "huerta", "biodiversidad", "sostenib"];
+
+// Revisa una propuesta de proyecto que hace un usuario antes de que la fundación la apruebe.
+export function revisarPropuesta(titulo: string, descripcion: string, montoCOP: number): AIReview {
+  const texto = `${titulo} ${descripcion}`.toLowerCase();
+  const hits = PALABRAS_AMBIENTALES.filter((w) => texto.includes(w));
+  const reasons: string[] = [];
+  if (descripcion.trim().length < 80) reasons.push("La descripción podría ser más detallada: explica el problema, la actividad y los beneficiarios.");
+  reasons.push(hits.length ? `Tema ambiental detectado: ${hits.slice(0, 4).join(", ")}.` : "No se detectó un tema ambiental claro. La fundación debe confirmar que encaja con sus proyectos.");
+  if (montoCOP > 2000000) reasons.push("El monto es alto para una primera propuesta; conviene dividirlo en hitos.");
+  const score = Math.min(100, hits.length * 25 + (descripcion.trim().length >= 80 ? 30 : 10) + (montoCOP <= 2000000 ? 25 : 5) + 10);
+  const verdict: AIReview["verdict"] = score >= 70 ? "coherente" : score >= 40 ? "revisar" : "insuficiente";
+  return { score, verdict, reasons };
+}

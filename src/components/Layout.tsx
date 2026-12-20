@@ -8,7 +8,7 @@ const TABS: { id: Vista; label: string }[] = [
   { id: "inicio", label: "Inicio" },
   { id: "recorrido", label: "Recorrido de la campaña" },
   { id: "asistente", label: "Asistente de IA" },
-  { id: "portal", label: "Portal de solicitudes" },
+  { id: "portal", label: "Ingreso" },
 ];
 
 export function Layout({ paso, onPaso, vista, onVista, children }: {
