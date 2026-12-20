@@ -6,6 +6,7 @@ import { useWallet } from "./hooks/useWallet";
 import { Layout } from "./components/Layout";
 import type { Vista } from "./components/Layout";
 import { AsistenteIA } from "./pages/AsistenteIA";
+import { Portal } from "./pages/Portal";
 import { Inicio } from "./pages/Inicio";
 import { Fortalecimiento } from "./pages/Fortalecimiento";
 import { Habilitacion } from "./pages/Habilitacion";
@@ -30,6 +31,7 @@ export default function App() {
     <Layout paso={paso} onPaso={setPaso} vista={vista} onVista={setVista}>
       {vista === "inicio" ? <Inicio onVista={setVista} onPaso={setPaso} /> : null}
       {vista === "asistente" ? <AsistenteIA /> : null}
+      {vista === "portal" ? <Portal /> : null}
       {vista === "recorrido" && <>
       {paso === 0 && <Fortalecimiento org={org} setOrg={setOrg} onDone={() => setPaso(1)} />}
       {paso === 1 && (modulosOk
