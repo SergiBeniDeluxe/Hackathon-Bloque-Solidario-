@@ -8,7 +8,7 @@ import type { Vista } from "./components/Layout";
 import type { Sesion } from "./services/portalClient";
 import { AsistenteIA } from "./pages/AsistenteIA";
 import { Inicio } from "./pages/Inicio";
-import { Portal } from "./pages/Portal";
+import { LoginPage, Portal } from "./pages/Portal";
 import { Fortalecimiento } from "./pages/Fortalecimiento";
 import { Habilitacion } from "./pages/Habilitacion";
 import { Campana } from "./pages/Campana";
@@ -27,7 +27,7 @@ function Bloqueado({ onIr }: { onIr: () => void }) {
 
 export default function App() {
   const [paso, setPaso] = useState(0);
-  const [vista, setVista] = useState<Vista>("portal");
+  const [vista, setVista] = useState<Vista>("inicio");
   const [sesion, setSesion] = useState<Sesion | null>(null);
   const [org, setOrg] = useState<Organization>(demoOrg);
   const [campaign, setCampaign] = useState<Campaign | null>(null);
@@ -38,11 +38,13 @@ export default function App() {
   const wallet = useWallet();
 
   const modulosOk = Object.values(org.modulesDone).every(Boolean);
-  const irAIngreso = () => setVista("portal");
+  const irAIngreso = () => setVista("login");
 
   return (
-    <Layout paso={paso} onPaso={setPaso} vista={vista} onVista={setVista} sesion={sesion} onLogout={() => { setSesion(null); setVista("portal"); }}>
-      {vista === "portal" && <Portal sesion={sesion} onLogin={(s) => { setSesion(s); setVista("portal"); }} />}
+    <Layout paso={paso} onPaso={setPaso} vista={vista} onVista={setVista} sesion={sesion}
+      onLogout={() => { setSesion(null); setVista("inicio"); }} onIngresar={() => setVista("login")}>
+      {vista === "login" && <LoginPage onLogin={(s) => { setSesion(s); setVista("portal"); }} onCancel={() => setVista("inicio")} />}
+      {vista === "portal" && (sesion ? <Portal sesion={sesion} /> : <Bloqueado onIr={irAIngreso} />)}
       {vista === "inicio" && <Inicio onVista={setVista} onPaso={setPaso} />}
       {vista === "asistente" && (sesion ? <AsistenteIA /> : <Bloqueado onIr={irAIngreso} />)}
       {vista === "recorrido" && (!sesion ? <Bloqueado onIr={irAIngreso} /> : <>

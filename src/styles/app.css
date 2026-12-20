@@ -266,3 +266,10 @@ input:focus, textarea:focus { outline: 3px solid var(--verde-logo); outline-offs
   .login { grid-template-columns: 1fr; }
   .login-texto h2 { font-size: 28px; }
 }
+
+/* Botón de ingreso en la cabecera, al estilo de la portada */
+.btn-ingresar { background: #fff; color: var(--verde-oscuro); border: 0; border-radius: 999px; padding: 8px 18px; font: inherit; font-weight: 800; cursor: pointer; }
+.btn-ingresar:hover { background: var(--verde-logo); color: #fff; }
+.login-simple { max-width: 460px; margin: 24px auto; }
+.login-simple h2 { color: var(--verde-oscuro); }
+.pequeno { font-size: 13px; }
