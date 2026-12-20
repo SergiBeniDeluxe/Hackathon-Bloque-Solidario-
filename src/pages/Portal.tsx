@@ -331,43 +331,62 @@ function VistaUsuario({ sesion }: { sesion: Sesion }) {
   );
 }
 
-export function Portal() {
-  const [rol, setRol] = useState<Rol | null>(null);
-  const [usuario, setUsuario] = useState("Usuario demo");
+function Login({ onLogin }: { onLogin: (s: Sesion) => void }) {
+  const [rol, setRol] = useState<Rol>("usuario");
+  const [nombre, setNombre] = useState("");
+  const [error, setError] = useState("");
 
-  if (!rol) {
-    return (
-      <section className="card portal">
-        <h2>Ingreso</h2>
-        <p className="muted">Acceso de demostración: elige tu tipo de cuenta. No pide contraseña.</p>
-        <div className="portal-roles">
-          <button className="rol-btn" onClick={() => setRol("fundacion")}>
-            <strong>Fundación (administrador)</strong>
-            <span>Revisa propuestas, solicitudes y comprobantes con apoyo de IA, y aprueba los desembolsos</span>
-          </button>
-          <button className="rol-btn" onClick={() => setRol("usuario")}>
-            <strong>Usuario</strong>
-            <span>Explora proyectos verdes, propone uno nuevo y envía sus comprobantes de gasto</span>
-          </button>
-        </div>
-        <label className="campo">Tu nombre (para identificar tus propuestas y comprobantes)
-          <input value={usuario} onChange={(e) => setUsuario(e.target.value)} />
-        </label>
-      </section>
-    );
+  function entrar(ev: FormEvent) {
+    ev.preventDefault();
+    if (rol === "usuario" && !nombre.trim()) {
+      setError("Escribe tu nombre para entrar.");
+      return;
+    }
+    onLogin(rol === "fundacion" ? { rol, usuario: "fundacion" } : { rol, usuario: nombre.trim() });
   }
 
-  const sesion: Sesion = rol === "fundacion"
-    ? { rol, usuario: "fundacion" }
-    : { rol, usuario: usuario.trim() || "usuario-demo" };
+  return (
+    <section className="login">
+      <div className="login-texto">
+        <span className="kicker">Reciclando Sonrisas · Donaciones protegidas</span>
+        <h2>Entra para ver proyectos, comprobantes y desembolsos</h2>
+        <p>Cada donación queda en un escrow hasta que hay evidencia. La IA revisa cada factura y propuesta, y la fundación aprueba cada desembolso.</p>
+        <ul className="login-beneficios">
+          <li><strong>Usuarios:</strong> encuentran proyectos verdes, proponen los suyos y envían comprobantes de gasto.</li>
+          <li><strong>Fundación:</strong> revisa propuestas, comprobantes y facturas electrónicas con apoyo de IA.</li>
+        </ul>
+      </div>
+      <form className="card login-form" onSubmit={entrar}>
+        <h3>Iniciar sesión</h3>
+        <p className="muted">Acceso de demostración: elige tu tipo de cuenta. No pide contraseña.</p>
+        <div className="portal-roles">
+          <button type="button" className={"rol-btn " + (rol === "usuario" ? "on" : "")} onClick={() => setRol("usuario")}>
+            <strong>Usuario</strong>
+            <span>Explora proyectos y envía comprobantes</span>
+          </button>
+          <button type="button" className={"rol-btn " + (rol === "fundacion" ? "on" : "")} onClick={() => setRol("fundacion")}>
+            <strong>Fundación</strong>
+            <span>Revisa y aprueba propuestas y desembolsos</span>
+          </button>
+        </div>
+        {rol === "usuario" && (
+          <label className="campo">Tu nombre
+            <input value={nombre} placeholder="Ej: Ana" onChange={(e) => setNombre(e.target.value)} />
+          </label>
+        )}
+        {error && <p className="aviso-error" role="alert">{error}</p>}
+        <button className="cta" type="submit">Entrar</button>
+      </form>
+    </section>
+  );
+}
 
+export function Portal({ sesion, onLogin }: { sesion: Sesion | null; onLogin: (s: Sesion) => void }) {
+  if (!sesion) return <Login onLogin={onLogin} />;
   return (
     <section className="card portal">
-      <div className="portal-cabecera">
-        <h2>{rol === "fundacion" ? "Panel de la fundación" : "Espacio de usuarios"}</h2>
-        <button className="cta secundario" onClick={() => setRol(null)}>Cerrar sesión</button>
-      </div>
-      {rol === "fundacion" ? <VistaFundacion sesion={sesion} /> : <VistaUsuario sesion={sesion} />}
+      <h2>{sesion.rol === "fundacion" ? "Panel de la fundación" : "Espacio de usuarios"}</h2>
+      {sesion.rol === "fundacion" ? <VistaFundacion sesion={sesion} /> : <VistaUsuario sesion={sesion} />}
     </section>
   );
 }

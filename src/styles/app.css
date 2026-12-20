@@ -245,3 +245,24 @@ input:focus, textarea:focus { outline: 3px solid var(--verde-logo); outline-offs
 .portal-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .portal-cabecera h2 { margin: 0; }
 .portal-cabecera .cta { width: auto; }
+
+/* Cabecera, sesión y bloqueo de secciones */
+.top-derecha { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.sesion-chip { background: #fff; color: var(--verde-oscuro); border-radius: 999px; padding: 6px 12px; font-weight: 700; font-size: 14px; }
+.salir { width: auto; padding: 8px 14px; font-size: 14px; }
+.bloqueado { text-align: center; padding: 40px 20px; }
+
+/* Ingreso: estilo de portada con titular, beneficios y formulario */
+.login { display: grid; grid-template-columns: 1.1fr .9fr; gap: 24px; align-items: center; background: var(--verde-oscuro); border-radius: 24px; padding: 32px 24px; }
+.login-texto h2 { color: #fff; font-size: 34px; line-height: 1.15; margin: 8px 0 12px; }
+.login-texto p { color: #e6f4ec; }
+.kicker { display: inline-block; background: var(--verde-logo); color: var(--verde-oscuro); border-radius: 999px; padding: 6px 12px; font-weight: 800; font-size: 13px; }
+.login-beneficios { list-style: none; padding: 0; display: grid; gap: 10px; margin-top: 16px; }
+.login-beneficios li { background: rgba(255,255,255,.1); border-radius: 14px; padding: 12px 14px; color: #fff; }
+.login-beneficios strong { color: var(--verde-logo); }
+.login-form h3 { color: var(--verde-oscuro); margin: 0 0 4px; }
+.login-form .cta { width: 100%; }
+@media (max-width: 900px) {
+  .login { grid-template-columns: 1fr; }
+  .login-texto h2 { font-size: 28px; }
+}
