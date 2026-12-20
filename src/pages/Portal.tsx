@@ -3,6 +3,9 @@ import type { FormEvent } from "react";
 import type { Evidencia, EstadoEvidencia, EstadoSolicitud, HitoId, RevisionIA, Rol, Solicitud } from "../types/portal";
 import { portalApi } from "../services/portalClient";
 import type { Sesion } from "../services/portalClient";
+import type { Vista } from "../components/Layout";
+import type { Organization } from "../types/contracts";
+import manglarImg from "../assets/fotos/manglar.jpg";
 
 const CATEGORIAS = ["Reciclaje", "Educación ambiental", "Manglares y biodiversidad", "Huertas y compostaje", "Agua y energía", "Otro proyecto verde"];
 const ESTADO_SOL: Record<EstadoSolicitud, string> = {
@@ -51,6 +54,7 @@ function ListaSolicitudes({ lista, seleccion, onSelect }: {
 function FormSolicitud({ sesion, esPropuesta, onCreada }: { sesion: Sesion; esPropuesta: boolean; onCreada: () => void }) {
   const vacio = { titulo: "", categoria: CATEGORIAS[0], hito: "M1" as HitoId, montoCOP: "", fechaLimite: "", descripcion: "" };
   const [f, setF] = useState(vacio);
+  const [filtro, setFiltro] = useState<"todas" | "con_evidencia">("todas");
   const [error, setError] = useState("");
 
   async function enviar(ev: FormEvent) {
@@ -100,6 +104,7 @@ function VistaFundacion({ sesion }: { sesion: Sesion }) {
   const [seleccion, setSeleccion] = useState<string | null>(null);
   const [comprobantes, setComprobantes] = useState<Evidencia[]>([]);
   const [notas, setNotas] = useState<Record<string, string>>({});
+  const [filtro, setFiltro] = useState<"todas" | "con_evidencia">("todas");
   const [error, setError] = useState("");
 
   const cargar = () => portalApi.listarSolicitudes(sesion).then(setLista).catch((e: Error) => setError(e.message));
@@ -126,19 +131,34 @@ function VistaFundacion({ sesion }: { sesion: Sesion }) {
 
   const propuestas = lista.filter((s) => s.estado === "pendiente");
   const activas = lista.filter(abierta);
+  const conEvidencia = lista.filter((s) => s.estado === "con_evidencia");
+  const visibles = filtro === "con_evidencia" ? conEvidencia : activas;
   const seleccionada = lista.find((s) => s.id === seleccion) ?? null;
   const porRevisar = comprobantes.filter((c) => c.estado === "pendiente").length;
 
+  const irASeccion = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   return (
     <section className="portal-vista">
-      <div className="cifras portal-cifras">
-        <div className="cifra"><strong>{propuestas.length}</strong><span>propuestas por aprobar</span></div>
-        <div className="cifra"><strong>{activas.length}</strong><span>solicitudes activas</span></div>
-        <div className="cifra"><strong>{lista.filter((s) => s.estado === "con_evidencia").length}</strong><span>con comprobantes</span></div>
+      <div className="portal-cifras">
+        <button type="button" className="cifra cifra-btn" onClick={() => irASeccion("sec-propuestas")}>
+          <strong>{propuestas.length}</strong>
+          <span>propuestas por aprobar</span>
+        </button>
+        <button type="button" className={"cifra cifra-btn " + (filtro === "todas" ? "activa" : "")} onClick={() => { setFiltro("todas"); irASeccion("sec-proyectos"); }}>
+          <strong>{activas.length}</strong>
+          <span>solicitudes activas</span>
+        </button>
+        <button type="button" className={"cifra cifra-btn " + (filtro === "con_evidencia" ? "activa" : "")} onClick={() => { setFiltro("con_evidencia"); if (conEvidencia[0]) setSeleccion(conEvidencia[0].id); irASeccion("sec-proyectos"); }}>
+          <strong>{conEvidencia.length}</strong>
+          <span>con comprobantes</span>
+        </button>
       </div>
       {error && <p className="aviso-error" role="alert">{error}</p>}
 
-      <div className="card">
+      <div id="sec-propuestas" className="card">
         <h3>Propuestas de usuarios por aprobar</h3>
         {propuestas.length === 0 && <p className="muted">No hay propuestas pendientes.</p>}
         <ul className="comprobantes">
@@ -161,12 +181,15 @@ function VistaFundacion({ sesion }: { sesion: Sesion }) {
         </ul>
       </div>
 
-      <div className="dos-col">
+      <div id="sec-proyectos" className="dos-col">
         <div className="card">
-          <h3>Solicitudes activas</h3>
-          <ListaSolicitudes lista={activas} seleccion={seleccion} onSelect={setSeleccion} />
-          <h4>Nueva solicitud de la fundación</h4>
-          <FormSolicitud sesion={sesion} esPropuesta={false} onCreada={() => void cargar()} />
+          <div className="portal-cabecera">
+            <h3>{filtro === "con_evidencia" ? "Proyectos con comprobantes" : "Proyectos aprobados (revisar facturas)"}</h3>
+            {filtro === "con_evidencia" && (
+              <button type="button" className="secundario" onClick={() => setFiltro("todas")}>Ver todos</button>
+            )}
+          </div>
+          <ListaSolicitudes lista={visibles} seleccion={seleccion} onSelect={setSeleccion} />
         </div>
 
         <div className="card">
@@ -211,16 +234,28 @@ function VistaFundacion({ sesion }: { sesion: Sesion }) {
   );
 }
 
-function VistaUsuario({ sesion }: { sesion: Sesion }) {
+function VistaUsuario({ sesion, org, setOrg }: { sesion: Sesion; org: Organization; setOrg: (o: Organization) => void }) {
   const [lista, setLista] = useState<Solicitud[]>([]);
   const [seleccion, setSeleccion] = useState<string | null>(null);
   const [misComprobantes, setMisComprobantes] = useState<Evidencia[]>([]);
   const [proponiendo, setProponiendo] = useState(false);
   const [error, setError] = useState("");
   const [aviso, setAviso] = useState("");
+  const [avisoModulos, setAvisoModulos] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [form, setForm] = useState({ proveedor: "", nit: "", fecha: "", concepto: "", totalCOP: "", descripcion: "" });
   const [archivo, setArchivo] = useState<File | null>(null);
+  const [ev, setEv] = useState({
+    portafolio: org.moduleEvidence?.portafolio ?? "",
+    formulacion: org.moduleEvidence?.formulacion ?? "",
+    tableroFinanciero: org.moduleEvidence?.tableroFinanciero ?? "",
+  });
+
+  const guardarModulos = (e: FormEvent) => {
+    e.preventDefault();
+    setOrg({ ...org, moduleEvidence: ev });
+    setAvisoModulos("Entregables guardados para revisión de la fundación en 1. Fortalecimiento.");
+  };
 
   const cargar = () => portalApi.listarSolicitudes(sesion).then(setLista).catch((e: Error) => setError(e.message));
   useEffect(() => { void cargar(); }, []);
@@ -283,6 +318,25 @@ function VistaUsuario({ sesion }: { sesion: Sesion }) {
             {proponiendo ? "Cerrar formulario" : "Proponer un proyecto verde"}
           </button>
           {proponiendo && <FormSolicitud sesion={sesion} esPropuesta onCreada={() => { setProponiendo(false); void cargar(); }} />}
+
+          <form className="form-nueva" onSubmit={guardarModulos}>
+            <h4>Entregables de fortalecimiento (Sello Renova)</h4>
+            <p className="muted">Envía tus 3 evidencias para que la fundación las valide.</p>
+            <label className="campo">
+              Portafolio y marketing digital ({org.modulesDone.portafolio ? "✔ Validado" : "Pendiente"})
+              <input value={ev.portafolio} onChange={(e) => setEv({ ...ev, portafolio: e.target.value })} placeholder="Enlace o resumen de tu portafolio" />
+            </label>
+            <label className="campo">
+              Formulación de proyectos ({org.modulesDone.formulacion ? "✔ Validado" : "Pendiente"})
+              <input value={ev.formulacion} onChange={(e) => setEv({ ...ev, formulacion: e.target.value })} placeholder="Resumen de tu formulación" />
+            </label>
+            <label className="campo">
+              Tablero financiero ({org.modulesDone.tableroFinanciero ? "✔ Validado" : "Pendiente"})
+              <input value={ev.tableroFinanciero} onChange={(e) => setEv({ ...ev, tableroFinanciero: e.target.value })} placeholder="Presupuesto por hitos o enlace" />
+            </label>
+            <button className="secundario" type="submit">Enviar entregables a revisión</button>
+            {avisoModulos && <p className="aviso-ok" role="status">{avisoModulos}</p>}
+          </form>
         </div>
 
         <div className="card">
@@ -331,10 +385,11 @@ function VistaUsuario({ sesion }: { sesion: Sesion }) {
   );
 }
 
-// Ingreso sencillo, como en la portada: correo y contraseña. El rol lo define la cuenta.
+// Ingreso inspirado en una portada editorial: mantiene la paleta de Reciclando Sonrisas.
 export function LoginPage({ onLogin, onCancel }: { onLogin: (s: Sesion) => void; onCancel: () => void }) {
   const [correo, setCorreo] = useState("");
   const [clave, setClave] = useState("");
+  const [filtro, setFiltro] = useState<"todas" | "con_evidencia">("todas");
   const [error, setError] = useState("");
 
   function entrar(ev: FormEvent) {
@@ -348,26 +403,92 @@ export function LoginPage({ onLogin, onCancel }: { onLogin: (s: Sesion) => void;
   }
 
   return (
-    <section className="card login-simple">
-      <h2>Iniciar sesión</h2>
-      <p className="muted">Accede para ver las donaciones, los proyectos y tus comprobantes.</p>
-      <form className="form-nueva" onSubmit={entrar}>
-        {error && <p className="aviso-error" role="alert">{error}</p>}
-        <label className="campo">Correo<input type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} /></label>
-        <label className="campo">Contraseña<input type="password" value={clave} onChange={(e) => setClave(e.target.value)} /></label>
-        <button className="cta" type="submit">Entrar</button>
-        <button className="cta secundario" type="button" onClick={onCancel}>Volver al inicio</button>
-      </form>
-      <p className="muted pequeno">Modo de demostración: la contraseña no se valida.</p>
+    <section className="login-escena" aria-label="Inicio de sesión">
+      <div className="login-cenefa" aria-hidden="true" />
+      <div className="login-grid">
+        <div className="login-visual">
+          <div className="login-foto-marco">
+            <img src={manglarImg} alt="Voluntarios de Reciclando Sonrisas en el manglar" />
+            <span className="login-foto-sello">Programa RENOVA · Atlántico</span>
+          </div>
+        </div>
+
+        <div className="login-columna">
+          <aside className="login-info-card">
+            <strong>RENOVA · RECICLANDO SONRISAS</strong>
+            <p>
+              Conecta donantes, organizaciones ambientales y la fundación con hitos verificables en Stellar Testnet
+              y revisión de comprobantes asistida por IA.
+            </p>
+            <small>Los datos de esta demostración son sintéticos (Stellar Testnet).</small>
+          </aside>
+
+          <div className="login-marco">
+            <div className="login-corona" aria-hidden="true" />
+            <h2>INGRESA</h2>
+            <div className="login-divisor" aria-hidden="true"><span /></div>
+
+            <form onSubmit={entrar}>
+              {error && <p className="aviso-error" role="alert">{error}</p>}
+              <label className="login-campo">
+                <span>CORREO</span>
+                <input
+                  type="email"
+                  placeholder="correo@ejemplo.com"
+                  value={correo}
+                  onChange={(e) => setCorreo(e.target.value)}
+                />
+              </label>
+              <label className="login-campo">
+                <span>CONTRASEÑA</span>
+                <input
+                  type="password"
+                  placeholder="Contraseña"
+                  value={clave}
+                  onChange={(e) => setClave(e.target.value)}
+                />
+              </label>
+              <button className="login-btn" type="submit">INICIAR SESIÓN</button>
+            </form>
+          </div>
+
+          <button className="login-volver" type="button" onClick={onCancel}>
+            Volver al inicio sin iniciar sesión
+          </button>
+        </div>
+      </div>
     </section>
   );
 }
 
-export function Portal({ sesion }: { sesion: Sesion }) {
+export function Portal({ sesion, org, setOrg, onVista, onPaso }: {
+  sesion: Sesion; org: Organization; setOrg: (o: Organization) => void; onVista: (v: Vista) => void; onPaso: (i: number) => void;
+}) {
+  const esFundacion = sesion.rol === "fundacion";
   return (
     <section className="card portal">
-      <h2>{sesion.rol === "fundacion" ? "Panel de la fundación" : "Espacio de usuarios"}</h2>
-      {sesion.rol === "fundacion" ? <VistaFundacion sesion={sesion} /> : <VistaUsuario sesion={sesion} />}
+      <div className="portal-resumen">
+        <div>
+          <span className="badge">{esFundacion ? "Rol: Fundación (Admin)" : "Rol: Usuario"}</span>
+          <h2>{esFundacion ? "Panel de la fundación" : "Espacio de usuarios"}</h2>
+          <p className="muted">
+            {esFundacion
+              ? "Aprueba propuestas de campañas, revisa comprobantes con IA y gestiona la liberación de hitos."
+              : "Dona a iniciativas protegidas en escrow, propón un proyecto verde o envía comprobantes de gasto."}
+          </p>
+        </div>
+        <div className="portal-accesos">
+          {esFundacion ? (
+            <>
+              <button className="secundario" type="button" onClick={() => onVista("asistente")}>Asistente de IA</button>
+              <button className="primary" type="button" onClick={() => { onPaso(0); onVista("recorrido"); }}>Recorrido completo</button>
+            </>
+          ) : (
+            <button className="primary" type="button" onClick={() => { onPaso(3); onVista("recorrido"); }}>Donar y ver transparencia</button>
+          )}
+        </div>
+      </div>
+      {esFundacion ? <VistaFundacion sesion={sesion} /> : <VistaUsuario sesion={sesion} org={org} setOrg={setOrg} />}
     </section>
   );
 }

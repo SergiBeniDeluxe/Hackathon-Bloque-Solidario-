@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { demoInvoices, demoRequests } from "../mocks/assistantData";
 import type { DonationRequest, Invoice } from "../mocks/assistantData";
-import { analyzeInvoice, analyzeRequest, draftRequest, fmt } from "../mocks/assistantSim";
+import { analyzeInvoice, analyzeRequest, fmt } from "../mocks/assistantSim";
 import type { Analysis, Status } from "../mocks/assistantSim";
 
 const ICONO: Record<Status, string> = { ok: "✔", warn: "!", bad: "✖" };
@@ -30,40 +30,18 @@ function Checks({ analysis }: { analysis: Analysis }) {
 }
 
 function Facturas() {
-  const [lista, setLista] = useState<Invoice[]>(demoInvoices);
+  const [lista] = useState<Invoice[]>(demoInvoices);
   const [seleccion, setSeleccion] = useState<string>(demoInvoices[0].id);
   const [revisadas, setRevisadas] = useState<string[]>([]);
-  const [leyendo, setLeyendo] = useState(false);
-  const [aviso, setAviso] = useState("");
 
   const actual = lista.find((f) => f.id === seleccion) ?? lista[0];
   const analisis = analyzeInvoice(actual, DISPONIBLE[actual.hito]);
 
-  const subir = (file: File | undefined) => {
-    if (!file) return;
-    setLeyendo(true);
-    setAviso("");
-    // Lectura simulada: la IA "extrae" los datos y los compara con la factura de demostración.
-    setTimeout(() => {
-      setLeyendo(false);
-      setSeleccion("F-002");
-      setAviso(`Leímos "${file.name}" (simulado). Revisa los datos extraídos y confirma.`);
-    }, 1200);
-  };
-
   return (
     <div className="grid-2">
       <section className="card">
-        <h3>Subir factura</h3>
-        <p className="muted">Sube una foto o PDF. La IA extrae los datos y los compara con el hito.</p>
-        <label className="upload">
-          <input type="file" accept="image/*,application/pdf" onChange={(e) => subir(e.target.files?.[0])} />
-          <span>Elegir archivo</span>
-        </label>
-        {leyendo && <p className="muted"><span className="spinner" /> Leyendo la factura…</p>}
-        {aviso && <p className="aviso">{aviso}</p>}
-
-        <h3>Facturas del proyecto</h3>
+        <h3>Facturas recibidas por revisar</h3>
+        <p className="muted">Comprobantes cargados por los ejecutores de proyectos. Selecciona uno para ver el análisis de IA.</p>
         <ul className="lista">
           {lista.map((f) => (
             <li key={f.id}>
@@ -90,49 +68,17 @@ function Facturas() {
 }
 
 function Solicitudes() {
-  const [lista, setLista] = useState<DonationRequest[]>(demoRequests);
+  const [lista] = useState<DonationRequest[]>(demoRequests);
   const [seleccion, setSeleccion] = useState<string>(demoRequests[0].id);
-  const [texto, setTexto] = useState("");
-  const [borrador, setBorrador] = useState<ReturnType<typeof draftRequest> | null>(null);
 
   const actual = lista.find((r) => r.id === seleccion) ?? lista[0];
   const analisis = analyzeRequest(actual);
 
-  const analizarTexto = () => {
-    if (!texto.trim()) return;
-    setBorrador(draftRequest(texto));
-  };
-
-  const agregar = () => {
-    if (!borrador) return;
-    const nueva: DonationRequest = {
-      id: "R-" + String(lista.length + 1).padStart(3, "0"),
-      organizacion: "Tu organización",
-      fechaLimite: "2027-02-28",
-      ...borrador,
-    };
-    setLista([...lista, nueva]);
-    setSeleccion(nueva.id);
-    setBorrador(null);
-    setTexto("");
-  };
-
   return (
     <div className="grid-2">
       <section className="card">
-        <h3>Nueva solicitud</h3>
-        <p className="muted">Cuenta tu iniciativa con tus palabras. La IA prepara el borrador para que lo revises.</p>
-        <textarea rows={4} placeholder="Ej.: Queremos una huerta con los restos de cocina del barrio, para 20 familias. Necesitamos $800.000." value={texto} onChange={(e) => setTexto(e.target.value)} />
-        <button className="secundario" onClick={analizarTexto} disabled={!texto.trim()}>✨ Preparar borrador con IA</button>
-        {borrador && (
-          <div className="borrador">
-            <p><strong>{borrador.iniciativa}</strong></p>
-            <p className="muted">Categoría: {borrador.categoria} · Monto: {fmt(borrador.montoCOP)}</p>
-            <button className="primary" onClick={agregar}>Agregar a las solicitudes</button>
-          </div>
-        )}
-
-        <h3>Solicitudes de iniciativas</h3>
+        <h3>Solicitudes de iniciativas recibidas</h3>
+        <p className="muted">Propuestas enviadas por organizaciones y usuarios para revisión de la fundación.</p>
         <ul className="lista">
           {lista.map((r) => (
             <li key={r.id}>

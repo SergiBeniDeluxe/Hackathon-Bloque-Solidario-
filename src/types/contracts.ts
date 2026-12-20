@@ -27,6 +27,7 @@ export interface Organization {
   alias: string; // nombre público del grupo, sin datos personales
   sello: SelloRenova;
   modulesDone: { portafolio: boolean; formulacion: boolean; tableroFinanciero: boolean };
+  moduleEvidence?: { portafolio: string; formulacion: string; tableroFinanciero: string };
 }
 
 export interface Campaign {
