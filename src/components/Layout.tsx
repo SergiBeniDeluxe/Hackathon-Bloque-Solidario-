@@ -2,12 +2,13 @@ import type { ReactNode } from "react";
 import { Logo } from "./Logo";
 
 export const PASOS = ["Fortalecimiento", "Habilitación", "Campaña", "Donación protegida", "Transparencia"];
-export type Vista = "inicio" | "recorrido" | "asistente";
+export type Vista = "inicio" | "recorrido" | "asistente" | "portal";
 
 const TABS: { id: Vista; label: string }[] = [
   { id: "inicio", label: "Inicio" },
   { id: "recorrido", label: "Recorrido de la campaña" },
   { id: "asistente", label: "Asistente de IA" },
+  { id: "portal", label: "Portal de solicitudes" },
 ];
 
 export function Layout({ paso, onPaso, vista, onVista, children }: {

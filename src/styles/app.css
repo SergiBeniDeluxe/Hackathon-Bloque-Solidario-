@@ -210,3 +210,35 @@ input:focus, textarea:focus { outline: 3px solid var(--verde-logo); outline-offs
 @media (prefers-reduced-motion: reduce) {
   .reveal, .hero-anim, .flecha { animation: none !important; transition: none !important; opacity: 1 !important; transform: none !important; }
 }
+
+/* Portal de solicitudes (fundación y usuario) */
+.portal-roles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0; }
+.rol-btn { display: flex; flex-direction: column; gap: 6px; text-align: left; background: var(--crema); border: 2px solid transparent; border-radius: 18px; padding: 18px; cursor: pointer; font: inherit; color: var(--texto); transition: transform .2s ease, box-shadow .2s ease; }
+.rol-btn:hover { transform: translateY(-3px); box-shadow: 0 10px 20px rgba(46,107,87,.15); }
+.rol-btn strong { color: var(--verde-oscuro); font-size: 18px; }
+.rol-btn.on { border-color: var(--verde-logo); background: #fff; }
+.portal-vista { margin-top: 16px; }
+.portal-cifras { margin-bottom: 16px; }
+.campo { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; color: var(--texto); font-weight: 700; }
+.campo input, .campo textarea, .campo select { font: inherit; font-weight: 400; border: 1px solid var(--borde); border-radius: 12px; padding: 10px 12px; }
+.form-nueva { margin-top: 18px; border-top: 1px solid var(--borde); padding-top: 14px; }
+.form-nueva h4 { color: var(--verde-oscuro); margin: 0 0 6px; }
+.solicitudes { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 10px; }
+.solicitud { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; background: var(--crema); border: 2px solid transparent; border-radius: 14px; padding: 12px 14px; cursor: pointer; font: inherit; color: var(--texto); }
+.solicitud strong { color: var(--verde-oscuro); }
+.solicitud.on { border-color: var(--verde-logo); background: #fff; }
+.comprobantes { list-style: none; padding: 0; display: grid; gap: 12px; }
+.comprobante { background: var(--blanco); border: 1px solid var(--borde); border-radius: 16px; padding: 14px; }
+.comprobante-head { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+.datos { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 10px 0; }
+.datos dt { font-weight: 800; color: var(--verde-oscuro); }
+.datos dd { margin: 0; color: var(--texto); }
+.hash { font-family: monospace; font-size: 13px; }
+.decision { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.decision input { flex: 1; min-width: 180px; font: inherit; border: 1px solid var(--borde); border-radius: 12px; padding: 10px 12px; }
+.cta.secundario { background: #fff; color: var(--verde-oscuro); border: 2px solid var(--verde-oscuro); }
+.aviso-error { background: #fdecea; color: #8a1c12; border-radius: 12px; padding: 10px 14px; font-weight: 700; }
+.aviso-ok { background: #e6f4ec; color: var(--verde-oscuro); border-radius: 12px; padding: 10px 14px; font-weight: 700; }
+@media (max-width: 900px) {
+  .portal-roles { grid-template-columns: 1fr; }
+}

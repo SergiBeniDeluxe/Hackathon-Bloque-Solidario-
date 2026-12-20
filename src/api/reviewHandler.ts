@@ -76,3 +76,30 @@ export async function reviewHandler(req: Req, res: Res) {
     return send(res, 502, { error: "No se pudo contactar el modelo" });
   }
 }
+
+// Revisión reutilizable por el portal. Devuelve null si no hay clave o si el modelo falla,
+// para que el llamador use la revisión local por reglas.
+export async function revisarEvidenciaIA(milestoneTitle: string, amountCOP: number, evidenceText: string): Promise<AIReview | null> {
+  const key = getKey();
+  if (!key || !evidenceText.trim()) return null;
+  try {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({
+        model: MODEL,
+        max_tokens: 400,
+        messages: [{ role: "user", content: buildPrompt(milestoneTitle, amountCOP, evidenceText) }],
+      }),
+    });
+    if (!r.ok) return null;
+    const data = (await r.json()) as { content?: { type: string; text?: string }[] };
+    const text = data.content?.find((b) => b.type === "text")?.text ?? "";
+    const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as AIReview;
+    const verdicts = ["coherente", "revisar", "insuficiente"];
+    if (typeof parsed.score !== "number" || !verdicts.includes(parsed.verdict) || !Array.isArray(parsed.reasons)) return null;
+    return { score: Math.max(0, Math.min(100, Math.round(parsed.score))), verdict: parsed.verdict, reasons: parsed.reasons.slice(0, 5).map(String) };
+  } catch {
+    return null;
+  }
+}
