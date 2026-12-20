@@ -5,6 +5,11 @@ export const demoOrg: Organization = {
   alias: "Grupo de danza y reciclaje (niños)",
   sello: { issued: false },
   modulesDone: { portafolio: false, formulacion: false, tableroFinanciero: false },
+  moduleEvidence: {
+    portafolio: "Catálogo de presentaciones comunitarias y registro fotográfico de jornadas de reciclaje.",
+    formulacion: "Propuesta: dotación de 2 tambores y equipo de sonido portátil para ensayos y jornadas ambientales.",
+    tableroFinanciero: "Presupuesto detallado por hitos ($500.000 tambores, $250.000 sonido, $250.000 presentación).",
+  },
 };
 
 export const demoCampaign: Campaign = {

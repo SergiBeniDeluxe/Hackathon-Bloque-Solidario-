@@ -3,9 +3,9 @@ import type { Campaign, Organization } from "../types/contracts";
 import { draftCampaign } from "../services/aiAssistant";
 import { demoCampaign } from "../mocks/demoData";
 
-export function Campana({ org, campaign, setCampaign, published, setPublished, onNext }: {
+export function Campana({ org, campaign, setCampaign, published, setPublished, esFundacion = false, onNext }: {
   org: Organization; campaign: Campaign | null; setCampaign: (c: Campaign) => void;
-  published: boolean; setPublished: (v: boolean) => void; onNext: () => void;
+  published: boolean; setPublished: (v: boolean) => void; esFundacion?: boolean; onNext: () => void;
 }) {
   const [idea, setIdea] = useState(demoCampaign.description);
   const [goal, setGoal] = useState(1_000_000);
@@ -20,6 +20,35 @@ export function Campana({ org, campaign, setCampaign, published, setPublished, o
     });
     setPublished(false);
   };
+
+  if (esFundacion) {
+    return (
+      <section className="card">
+        <h2>3. Campaña publicada por la organización</h2>
+        {!campaign ? (
+          <p className="muted">La organización aún no ha redactado ni publicado su campaña.</p>
+        ) : (
+          <>
+            <span className={"badge " + (published ? "" : "alerta")}>
+              {published ? "✔ Campaña publicada" : "Borrador en preparación"}
+            </span>
+            <h3 style={{ color: "#2e6b57" }}>{campaign.title}</h3>
+            <p>{campaign.description}</p>
+            <p><strong>Meta:</strong> ${campaign.goalCOP.toLocaleString("es-CO")} COP</p>
+            <table>
+              <thead><tr><th>Hito</th><th>Monto (COP)</th></tr></thead>
+              <tbody>
+                {campaign.milestones.map((m) => (
+                  <tr key={m.id}><td>{m.title}</td><td>${m.amountCOP.toLocaleString("es-CO")}</td></tr>
+                ))}
+              </tbody>
+            </table>
+            <button className="primary" style={{ marginTop: 14 }} onClick={onNext}>Ver donaciones y hitos</button>
+          </>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section className="card">
