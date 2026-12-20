@@ -1,32 +1,40 @@
 import type { ReactNode } from "react";
 import { Logo } from "./Logo";
+import type { Sesion } from "../services/portalClient";
 
 export const PASOS = ["Fortalecimiento", "Habilitación", "Campaña", "Donación protegida", "Transparencia"];
 export type Vista = "inicio" | "recorrido" | "asistente" | "portal";
 
-const TABS: { id: Vista; label: string }[] = [
-  { id: "inicio", label: "Inicio" },
-  { id: "recorrido", label: "Recorrido de la campaña" },
-  { id: "asistente", label: "Asistente de IA" },
-  { id: "portal", label: "Ingreso" },
-];
-
-export function Layout({ paso, onPaso, vista, onVista, children }: {
-  paso: number; onPaso: (i: number) => void; vista: Vista; onVista: (v: Vista) => void; children: ReactNode;
+export function Layout({ paso, onPaso, vista, onVista, sesion, onLogout, children }: {
+  paso: number; onPaso: (i: number) => void; vista: Vista; onVista: (v: Vista) => void;
+  sesion: Sesion | null; onLogout: () => void; children: ReactNode;
 }) {
+  // El ingreso va primero. Donaciones y asistente quedan bloqueados hasta iniciar sesión.
+  const tabs: { id: Vista; label: string; bloqueada: boolean }[] = [
+    { id: "portal", label: sesion ? "Mi espacio" : "Ingreso", bloqueada: false },
+    { id: "inicio", label: "Inicio", bloqueada: false },
+    { id: "recorrido", label: "Recorrido de la campaña", bloqueada: !sesion },
+    { id: "asistente", label: "Asistente de IA", bloqueada: !sesion },
+  ];
   return (
     <>
       <header className="top">
         <Logo size={40} />
-        <span className="red-pill">Red: Stellar Testnet</span>
+        <div className="top-derecha">
+          {sesion && <span className="sesion-chip">{sesion.rol === "fundacion" ? "Fundación" : "Usuario"}: {sesion.usuario}</span>}
+          {sesion && <button className="cta secundario salir" onClick={onLogout}>Cerrar sesión</button>}
+          <span className="red-pill">Red: Stellar Testnet</span>
+        </div>
       </header>
       <div className="wrap">
         <nav className="tabs" aria-label="Secciones">
-          {TABS.map((t) => (
-            <button key={t.id} className={"tab " + (vista === t.id ? "on" : "")} onClick={() => onVista(t.id)}>{t.label}</button>
+          {tabs.map((t) => (
+            <button key={t.id} className={"tab " + (vista === t.id ? "on" : "")} onClick={() => onVista(t.id)}>
+              {t.bloqueada ? "🔒 " : ""}{t.label}
+            </button>
           ))}
         </nav>
-        {vista === "recorrido" && (
+        {vista === "recorrido" && sesion && (
           <nav className="stepper" aria-label="Pasos del recorrido">
             {PASOS.map((p, i) => (
               <button key={p} className={i === paso ? "on" : ""} onClick={() => onPaso(i)}>
