@@ -23,7 +23,7 @@ const cuerpo = {
   amount: 1,
   platformFee: 0,
   milestones: [{ description: "Hito de prueba" }],
-  trusline: { symbol: "USDC", address: usdc },
+  trustline: { symbol: "USDC", address: usdc },
 };
 
 const res = await fetch(BASE + "/deployer/single-release", {
