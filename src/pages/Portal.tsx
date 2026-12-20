@@ -331,58 +331,39 @@ function VistaUsuario({ sesion }: { sesion: Sesion }) {
   );
 }
 
-function Login({ onLogin }: { onLogin: (s: Sesion) => void }) {
-  const [rol, setRol] = useState<Rol>("usuario");
-  const [nombre, setNombre] = useState("");
+// Ingreso sencillo, como en la portada: correo y contraseña. El rol lo define la cuenta.
+export function LoginPage({ onLogin, onCancel }: { onLogin: (s: Sesion) => void; onCancel: () => void }) {
+  const [correo, setCorreo] = useState("");
+  const [clave, setClave] = useState("");
   const [error, setError] = useState("");
 
   function entrar(ev: FormEvent) {
     ev.preventDefault();
-    if (rol === "usuario" && !nombre.trim()) {
-      setError("Escribe tu nombre para entrar.");
-      return;
-    }
-    onLogin(rol === "fundacion" ? { rol, usuario: "fundacion" } : { rol, usuario: nombre.trim() });
+    if (!correo.includes("@")) return setError("Escribe un correo válido.");
+    if (!clave) return setError("Escribe tu contraseña.");
+    const correoLimpio = correo.trim().toLowerCase();
+    // Demo: los correos @reciclandosonrisas.org son de la fundación; cualquier otro es de usuario.
+    const esFundacion = correoLimpio.endsWith("@reciclandosonrisas.org");
+    onLogin(esFundacion ? { rol: "fundacion", usuario: "fundacion" } : { rol: "usuario", usuario: correoLimpio.split("@")[0] });
   }
 
   return (
-    <section className="login">
-      <div className="login-texto">
-        <span className="kicker">Reciclando Sonrisas · Donaciones protegidas</span>
-        <h2>Entra para ver proyectos, comprobantes y desembolsos</h2>
-        <p>Cada donación queda en un escrow hasta que hay evidencia. La IA revisa cada factura y propuesta, y la fundación aprueba cada desembolso.</p>
-        <ul className="login-beneficios">
-          <li><strong>Usuarios:</strong> encuentran proyectos verdes, proponen los suyos y envían comprobantes de gasto.</li>
-          <li><strong>Fundación:</strong> revisa propuestas, comprobantes y facturas electrónicas con apoyo de IA.</li>
-        </ul>
-      </div>
-      <form className="card login-form" onSubmit={entrar}>
-        <h3>Iniciar sesión</h3>
-        <p className="muted">Acceso de demostración: elige tu tipo de cuenta. No pide contraseña.</p>
-        <div className="portal-roles">
-          <button type="button" className={"rol-btn " + (rol === "usuario" ? "on" : "")} onClick={() => setRol("usuario")}>
-            <strong>Usuario</strong>
-            <span>Explora proyectos y envía comprobantes</span>
-          </button>
-          <button type="button" className={"rol-btn " + (rol === "fundacion" ? "on" : "")} onClick={() => setRol("fundacion")}>
-            <strong>Fundación</strong>
-            <span>Revisa y aprueba propuestas y desembolsos</span>
-          </button>
-        </div>
-        {rol === "usuario" && (
-          <label className="campo">Tu nombre
-            <input value={nombre} placeholder="Ej: Ana" onChange={(e) => setNombre(e.target.value)} />
-          </label>
-        )}
+    <section className="card login-simple">
+      <h2>Iniciar sesión</h2>
+      <p className="muted">Accede para ver las donaciones, los proyectos y tus comprobantes.</p>
+      <form className="form-nueva" onSubmit={entrar}>
         {error && <p className="aviso-error" role="alert">{error}</p>}
+        <label className="campo">Correo<input type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} /></label>
+        <label className="campo">Contraseña<input type="password" value={clave} onChange={(e) => setClave(e.target.value)} /></label>
         <button className="cta" type="submit">Entrar</button>
+        <button className="cta secundario" type="button" onClick={onCancel}>Volver al inicio</button>
       </form>
+      <p className="muted pequeno">Modo de demostración: la contraseña no se valida.</p>
     </section>
   );
 }
 
-export function Portal({ sesion, onLogin }: { sesion: Sesion | null; onLogin: (s: Sesion) => void }) {
-  if (!sesion) return <Login onLogin={onLogin} />;
+export function Portal({ sesion }: { sesion: Sesion }) {
   return (
     <section className="card portal">
       <h2>{sesion.rol === "fundacion" ? "Panel de la fundación" : "Espacio de usuarios"}</h2>
