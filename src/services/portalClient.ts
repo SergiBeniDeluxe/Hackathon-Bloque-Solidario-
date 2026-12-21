@@ -1,15 +1,21 @@
-// Cliente del portal: llama a /api/portal con el rol elegido en la pantalla.
-import type { Evidencia, EstadoEvidencia, NuevaEvidencia, NuevaSolicitud, Rol, Solicitud } from "../types/portal";
+// Cliente del portal: llama a /api/portal con sesión persistente, avance por correo y archivos.
+import type { Evidencia, EstadoEvidencia, NuevaEvidencia, NuevaSolicitud, ProgresoUsuario, Rol, Solicitud, UsuarioCuenta } from "../types/portal";
 
-export type Sesion = { rol: Rol; usuario: string };
+export type Sesion = { rol: Rol; usuario: string; email?: string };
 
-async function llamar<T>(sesion: Sesion, ruta: string, metodo = "GET", cuerpo?: unknown): Promise<T> {
+async function llamar<T>(sesion: Sesion | null, ruta: string, metodo = "GET", cuerpo?: unknown): Promise<T> {
   let r: Response;
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (sesion) {
+    headers["x-rol"] = sesion.rol;
+    headers["x-usuario"] = sesion.usuario;
+    if (sesion.email) headers["x-email"] = sesion.email;
+  }
   try {
     r = await fetch("/api/portal" + ruta, {
       method: metodo,
-      headers: { "content-type": "application/json", "x-rol": sesion.rol, "x-usuario": sesion.usuario },
-      body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+      headers,
+      body: cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined,
     });
   } catch {
     throw new Error("No hay conexión con el servidor del portal.");
@@ -19,7 +25,31 @@ async function llamar<T>(sesion: Sesion, ruta: string, metodo = "GET", cuerpo?: 
   return data as T;
 }
 
+function archivoABase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(new Error("No se pudo leer el archivo."));
+    reader.readAsDataURL(file);
+  });
+}
+
 export const portalApi = {
+  registrar: (email: string, nombre: string, clave: string) =>
+    llamar<UsuarioCuenta>(null, "/auth/register", "POST", { email, nombre, clave }),
+  ingresar: (email: string, clave: string) =>
+    llamar<UsuarioCuenta>(null, "/auth/login", "POST", { email, clave }),
+  obtenerProgreso: (s: Sesion) => llamar<ProgresoUsuario | null>(s, "/progreso"),
+  guardarProgreso: (s: Sesion, datos: Omit<ProgresoUsuario, "email" | "updatedAt">) =>
+    llamar<ProgresoUsuario>(s, "/progreso", "PUT", datos),
+  subirArchivo: async (s: Sesion, file: File) => {
+    const dataBase64 = await archivoABase64(file);
+    return llamar<{ url: string; filename: string }>(s, "/archivos", "POST", {
+      filename: file.name,
+      mimeType: file.type || "application/octet-stream",
+      dataBase64,
+    });
+  },
   listarSolicitudes: (s: Sesion) => llamar<Solicitud[]>(s, "/solicitudes"),
   crearSolicitud: (s: Sesion, datos: NuevaSolicitud) => llamar<Solicitud>(s, "/solicitudes", "POST", datos),
   aprobarSolicitud: (s: Sesion, id: string) => llamar<Solicitud>(s, `/solicitudes/${id}/aprobar`, "POST", {}),

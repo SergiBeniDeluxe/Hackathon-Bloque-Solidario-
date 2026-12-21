@@ -1,9 +1,11 @@
 // Rutas del portal (/api/portal/*). Roles simulados con cabeceras x-rol y x-usuario.
 // Demo sin contraseña: no es autenticación real.
-import type { EstadoEvidencia, NuevaEvidencia, NuevaSolicitud } from "../types/portal";
+import type { EstadoEvidencia, NuevaEvidencia, NuevaSolicitud, ProgresoUsuario } from "../types/portal";
+import { db } from "./db";
 import {
   PortalError, aprobarSolicitud, crearSolicitud, decidirEvidencia, enviarEvidencia,
-  listarEvidencias, listarSolicitudes, rechazarSolicitud,
+  guardarProgresoUsuario, ingresarUsuario, listarEvidencias, listarSolicitudes,
+  obtenerProgresoUsuario, rechazarSolicitud, registrarUsuario, subirArchivoUsuario,
 } from "./portalStore";
 
 type Req = {
@@ -12,7 +14,7 @@ type Req = {
   headers: Record<string, string | string[] | undefined>;
   on: (ev: string, cb: (chunk?: unknown) => void) => void;
 };
-type Res = { statusCode: number; setHeader: (k: string, v: string) => void; end: (body?: string) => void };
+type Res = { statusCode: number; setHeader: (k: string, v: string) => void; end: (body?: string | Uint8Array) => void };
 
 function send(res: Res, status: number, payload: unknown) {
   res.statusCode = status;
@@ -20,12 +22,12 @@ function send(res: Res, status: number, payload: unknown) {
   res.end(JSON.stringify(payload));
 }
 
-function leerCuerpo(req: Req): Promise<unknown> {
+function leerCuerpo(req: Req, maxBytes = 200_000): Promise<unknown> {
   return new Promise((resolve, reject) => {
     let data = "";
     req.on("data", (c) => {
       data += String(c);
-      if (data.length > 50_000) reject(new PortalError(413, "Cuerpo demasiado grande"));
+      if (data.length > maxBytes) reject(new PortalError(413, "Cuerpo demasiado grande"));
     });
     req.on("end", () => {
       try {
@@ -53,12 +55,43 @@ export async function portalHandler(req: Req, res: Res) {
     const partes = url.pathname.split("/").filter(Boolean);
     const rol = cabecera(req, "x-rol");
     const usuario = (cabecera(req, "x-usuario") || "usuario-demo").slice(0, 60);
+    const emailHeader = cabecera(req, "x-email").trim().toLowerCase();
     const metodo = req.method ?? "GET";
     const esFundacion = rol === "fundacion";
     const esUsuario = rol === "usuario";
     const raiz = partes[0];
     const id = partes[1];
     const subruta = partes[2];
+
+    if (raiz === "auth" && id === "register" && metodo === "POST") {
+      const cuerpo = (await leerCuerpo(req)) as { email?: string; nombre?: string; clave?: string };
+      return send(res, 201, await registrarUsuario(String(cuerpo.email ?? ""), String(cuerpo.nombre ?? ""), String(cuerpo.clave ?? "")));
+    }
+    if (raiz === "auth" && id === "login" && metodo === "POST") {
+      const cuerpo = (await leerCuerpo(req)) as { email?: string; clave?: string };
+      return send(res, 200, await ingresarUsuario(String(cuerpo.email ?? ""), String(cuerpo.clave ?? "")));
+    }
+    if (raiz === "progreso" && partes.length === 1) {
+      if (!emailHeader) throw new PortalError(401, "Inicia sesión para consultar tu avance.");
+      if (metodo === "GET") return send(res, 200, await obtenerProgresoUsuario(emailHeader));
+      if (metodo === "PUT") {
+        const cuerpo = (await leerCuerpo(req, 500_000)) as Omit<ProgresoUsuario, "email" | "updatedAt">;
+        return send(res, 200, await guardarProgresoUsuario({ ...cuerpo, email: emailHeader, updatedAt: new Date().toISOString() }));
+      }
+    }
+    if (raiz === "archivos" && partes.length === 1 && metodo === "POST") {
+      if (!emailHeader && !rol) throw new PortalError(401, "Inicia sesión para subir archivos.");
+      const cuerpo = (await leerCuerpo(req, 6_000_000)) as { filename?: string; mimeType?: string; dataBase64?: string };
+      return send(res, 201, await subirArchivoUsuario(emailHeader || usuario, String(cuerpo.filename ?? ""), String(cuerpo.mimeType ?? ""), String(cuerpo.dataBase64 ?? "")));
+    }
+    if (raiz === "archivos" && partes.length === 2 && metodo === "GET") {
+      const archivo = await db.leerArchivoLocal(decodeURIComponent(id));
+      if (!archivo) throw new PortalError(404, "Archivo no encontrado.");
+      res.statusCode = 200;
+      res.setHeader("content-type", archivo.mimeType);
+      res.end(archivo.bytes);
+      return;
+    }
 
     if (raiz === "solicitudes" && partes.length === 1) {
       if (metodo === "GET") return send(res, 200, await listarSolicitudes(rol, usuario));

@@ -4,8 +4,8 @@ import { publishSelloRenova } from "../blockchain/sello";
 
 type Wallet = { address: string | null; connected: boolean };
 
-export function Habilitacion({ org, setOrg, wallet, onNext }: {
-  org: Organization; setOrg: (o: Organization) => void; wallet: Wallet; onNext: () => void;
+export function Habilitacion({ org, setOrg, wallet, esFundacion = false, onNext }: {
+  org: Organization; setOrg: (o: Organization) => void; wallet: Wallet; esFundacion?: boolean; onNext: () => void;
 }) {
   const [estado, setEstado] = useState<string>("");
   const [enviando, setEnviando] = useState(false);
@@ -33,6 +33,32 @@ export function Habilitacion({ org, setOrg, wallet, onNext }: {
       setEnviando(false);
     }
   };
+
+  if (!esFundacion) {
+    return (
+      <section className="hero">
+        <h2>2. Habilitación · Sello Renova</h2>
+        {!org.sello.issued ? (
+          <>
+            <span className="badge alerta">Pendiente de revisión</span>
+            <p style={{ marginTop: 10 }}>
+              La fundación está revisando tus evidencias de fortalecimiento. Cuando te habilite, recibirás aquí la confirmación de tu Sello Renova.
+            </p>
+          </>
+        ) : (
+          <>
+            <span className="badge">✔ ¡Ya estás habilitado!</span>
+            <p style={{ marginTop: 10 }}>
+              La fundación aprobó tus módulos y emitió tu <strong>Sello Renova</strong> ({org.sello.credentialId}). Ya puedes crear y publicar tu campaña.
+            </p>
+            <button className="primary" style={{ background: "#fff", color: "#2e6b57" }} onClick={onNext}>
+              Ir a crear mi campaña
+            </button>
+          </>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section className="hero">

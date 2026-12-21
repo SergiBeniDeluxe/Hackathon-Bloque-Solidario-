@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Vista } from "../components/Layout";
 import { CountUp } from "../components/CountUp";
 import { Reveal } from "../components/Reveal";
@@ -45,23 +46,68 @@ const PASOS = [
 const ODS = ["Educación de calidad", "Ciudades sostenibles", "Consumo responsable", "Acción por el clima", "Alianzas"];
 
 export function Inicio({ onVista, onPaso }: { onVista: (v: Vista) => void; onPaso: (i: number) => void }) {
+  const [slide, setSlide] = useState(0);
   const irDonaciones = () => { onPaso(3); onVista("recorrido"); };
   const irCampana = () => { onPaso(2); onVista("recorrido"); };
 
+  const slides = [
+    {
+      img: equipoImg,
+      kicker: "Más de 10 años en el Atlántico",
+      titulo: "Reciclando Sonrisas",
+      texto: "Fundación sin ánimo de lucro del Atlántico con más de diez años impulsando educación ambiental, organizaciones comunitarias y donaciones trazables con el programa RENOVA.",
+      cta: "Donar a una iniciativa protegida →",
+    },
+    {
+      img: heroImg,
+      kicker: "Conecta, aprende y actúa",
+      titulo: "Reciclando Sonrisas",
+      texto: "Donaciones protegidas y verificables para iniciativas que cuidan el territorio. Cada peso queda en un escrow hasta que hay evidencia.",
+      cta: "Donar a una iniciativa protegida →",
+    },
+  ];
+  const actual = slides[slide];
+
   return (
     <>
-      {/* Portada */}
-      <section className="portada" style={{ backgroundImage: `linear-gradient(120deg, rgba(20,60,46,.92) 20%, rgba(20,60,46,.55) 70%), url(${heroImg})` }}>
-        <div className="portada-texto hero-anim">
-          <p className="kicker">Conecta, aprende y actúa</p>
-          <h1>Reciclando Sonrisas</h1>
-          <p className="subtitulo">
-            Donaciones protegidas y verificables para iniciativas que cuidan el territorio. Cada peso queda en un escrow hasta que hay evidencia.
-          </p>
+      {/* Portada con 2 fotos deslizables */}
+      <section className="portada" style={{ backgroundImage: `linear-gradient(120deg, rgba(20,60,46,.92) 20%, rgba(20,60,46,.55) 70%), url(${actual.img})` }}>
+        <button
+          type="button"
+          className="portada-nav prev"
+          aria-label="Foto anterior"
+          onClick={() => setSlide((slide + slides.length - 1) % slides.length)}
+        >
+          ‹
+        </button>
+        <div key={slide} className="portada-texto hero-anim">
+          <p className="kicker">{actual.kicker}</p>
+          <h1>{actual.titulo}</h1>
+          <p className="subtitulo">{actual.texto}</p>
           <div className="acciones">
-            <button className="primary cta" onClick={irDonaciones}>Donar a una iniciativa protegida →</button>
-            <button className="secundario claro" onClick={() => onVista("asistente")}>Revisar facturas con IA</button>
+            <button className="primary cta" onClick={irDonaciones}>{actual.cta}</button>
           </div>
+        </div>
+        <button
+          type="button"
+          className="portada-nav next"
+          aria-label="Siguiente foto"
+          onClick={() => setSlide((slide + 1) % slides.length)}
+        >
+          ›
+        </button>
+        <div className="portada-dots" role="tablist" aria-label="Fotos de portada">
+          {slides.map((s, i) => (
+            <button
+              key={s.kicker}
+              type="button"
+              role="tab"
+              aria-selected={slide === i}
+              aria-label={`Ver foto ${i + 1}`}
+              className={"portada-dot " + (slide === i ? "on" : "")}
+              onClick={() => setSlide(i)}
+            />
+          ))}
         </div>
         <a className="flecha" href="#quienes" aria-label="Seguir leyendo">↓</a>
       </section>
@@ -161,11 +207,6 @@ export function Inicio({ onVista, onPaso }: { onVista: (v: Vista) => void; onPas
             <span className="opcion-icono">📣</span>
             <strong>Lanzar una campaña</strong>
             <span>Publica meta e hitos con ayuda de IA.</span>
-          </button>
-          <button className="opcion" onClick={() => onVista("asistente")}>
-            <span className="opcion-icono">🧾</span>
-            <strong>Revisar facturas</strong>
-            <span>La IA compara montos, IVA y fechas antes de aprobar.</span>
           </button>
         </div>
         <p className="muted centro">Síguenos en Instagram: @reciclandosonrisas</p>

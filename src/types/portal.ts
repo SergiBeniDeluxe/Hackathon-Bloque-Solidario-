@@ -33,6 +33,7 @@ export type Evidencia = {
   totalCOP: number;
   descripcion: string;
   hashArchivo: string | null;
+  archivoUrl?: string | null;
   estado: EstadoEvidencia;
   revisionIA: RevisionIA;
   notaFundacion: string | null;
@@ -40,4 +41,22 @@ export type Evidencia = {
 };
 
 export type NuevaSolicitud = Pick<Solicitud, "titulo" | "descripcion" | "hito" | "montoCOP" | "fechaLimite"> & { categoria?: string };
-export type NuevaEvidencia = Pick<Evidencia, "proveedor" | "nit" | "fecha" | "concepto" | "totalCOP" | "descripcion" | "hashArchivo">;
+export type NuevaEvidencia = Pick<Evidencia, "proveedor" | "nit" | "fecha" | "concepto" | "totalCOP" | "descripcion" | "hashArchivo" | "archivoUrl">;
+
+export type UsuarioCuenta = {
+  email: string;
+  nombre: string;
+  rol: Rol;
+  createdAt: string;
+};
+
+export type ProgresoUsuario = {
+  email: string;
+  org: unknown;
+  campaign: unknown;
+  published: boolean;
+  escrow: unknown;
+  milestones: unknown[];
+  receipts: unknown[];
+  updatedAt: string;
+};
