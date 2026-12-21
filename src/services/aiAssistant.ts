@@ -1,7 +1,7 @@
 // IA de la plataforma (idea principal): revisa evidencia por hito y ayuda a formular la campaña.
 // Implementación local determinista (fallback mock, según CLAUDE.md). La interfaz no cambia
 // cuando se conecte a un modelo real: solo se reemplaza el cuerpo de cada función.
-import type { AIReview, Campaign, Milestone } from "../types/contracts";
+import type { AIReview, Campaign, Milestone } from "../types/contracts.js";
 
 const KEYWORDS: Record<string, string[]> = {
   M1: ["tambor", "compra", "factura", "recibo", "instrumento"],

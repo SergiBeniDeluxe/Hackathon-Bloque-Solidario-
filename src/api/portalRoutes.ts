@@ -1,12 +1,12 @@
 // Rutas del portal (/api/portal/*). Roles simulados con cabeceras x-rol y x-usuario.
 // Demo sin contraseña: no es autenticación real.
-import type { EstadoEvidencia, NuevaEvidencia, NuevaSolicitud, ProgresoUsuario } from "../types/portal";
-import { db } from "./db";
+import type { EstadoEvidencia, NuevaEvidencia, NuevaSolicitud, ProgresoUsuario } from "../types/portal.js";
+import { db } from "./db.js";
 import {
   PortalError, aprobarSolicitud, crearSolicitud, decidirEvidencia, enviarEvidencia,
   guardarProgresoUsuario, ingresarUsuario, listarEvidencias, listarSolicitudes,
   obtenerProgresoUsuario, rechazarSolicitud, registrarUsuario, subirArchivoUsuario,
-} from "./portalStore";
+} from "./portalStore.js";
 
 type Req = {
   method?: string;

@@ -1,7 +1,7 @@
 // Endpoint POST /api/review: revisión de evidencia con Claude. La clave vive solo en el servidor.
 // En desarrollo se monta como middleware de Vite. En producción debe montarse en un servidor propio.
-import type { AIReview } from "../types/contracts";
-import { detectPII } from "../services/evidence";
+import type { AIReview } from "../types/contracts.js";
+import { detectPII } from "../services/evidence.js";
 
 type Req = { method?: string; on: (ev: string, cb: (chunk?: unknown) => void) => void };
 type Res = { statusCode: number; setHeader: (k: string, v: string) => void; end: (body?: string) => void };

@@ -1,5 +1,5 @@
 // Función serverless de Vercel para /api/portal/*. Reutiliza el mismo manejador que el servidor de desarrollo.
-import { portalHandler } from "../../src/api/portalRoutes";
+import { portalHandler } from "../../src/api/portalRoutes.js";
 
 export default async function handler(req: any, res: any) {
   try {

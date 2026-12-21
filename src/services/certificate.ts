@@ -1,4 +1,4 @@
-import type { DonationReceipt } from "../types/contracts";
+import type { DonationReceipt } from "../types/contracts.js";
 
 // Certificado de donación off-chain. No guarda nombre ni cédula del donante.
 export function issueReceipt(campaignId: string, amountCOP: number, txHash: string): DonationReceipt {

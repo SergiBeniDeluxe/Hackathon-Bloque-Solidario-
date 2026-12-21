@@ -1,5 +1,5 @@
 // Cliente del portal: llama a /api/portal con sesión persistente, avance por correo y archivos.
-import type { Evidencia, EstadoEvidencia, NuevaEvidencia, NuevaSolicitud, ProgresoUsuario, Rol, Solicitud, UsuarioCuenta } from "../types/portal";
+import type { Evidencia, EstadoEvidencia, NuevaEvidencia, NuevaSolicitud, ProgresoUsuario, Rol, Solicitud, UsuarioCuenta } from "../types/portal.js";
 
 export type Sesion = { rol: Rol; usuario: string; email?: string };
 

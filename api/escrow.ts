@@ -1,6 +1,6 @@
 // Función serverless de Vercel para /api/escrow/:accion (crear, fondear, enviar).
 // Reenvía a Trustless Work sin exponer la clave al navegador.
-import { crearEscrow, fondearEscrow, enviarFirmada } from "../src/api/trustlessWork";
+import { crearEscrow, fondearEscrow, enviarFirmada } from "../src/api/trustlessWork.js";
 
 const acciones: Record<string, (cuerpo: any) => Promise<any>> = {
   crear: crearEscrow,

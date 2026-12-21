@@ -1,6 +1,6 @@
 // Cliente de revisión de IA: usa /api/review y, si no está disponible, la revisión local por reglas.
-import type { AIReview, Milestone } from "../types/contracts";
-import { reviewEvidence } from "./aiAssistant";
+import type { AIReview, Milestone } from "../types/contracts.js";
+import { reviewEvidence } from "./aiAssistant.js";
 
 export async function reviewEvidenceRemote(milestone: Milestone, evidenceText: string): Promise<AIReview> {
   try {

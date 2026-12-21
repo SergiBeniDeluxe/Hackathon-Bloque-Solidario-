@@ -1,4 +1,4 @@
-import type { Evidencia, ProgresoUsuario, Rol, Solicitud } from "../types/portal";
+import type { Evidencia, ProgresoUsuario, Rol, Solicitud } from "../types/portal.js";
 
 type NodeProcess = { cwd?: () => string; env?: Record<string, string | undefined> };
 const proc = (globalThis as { process?: NodeProcess }).process;

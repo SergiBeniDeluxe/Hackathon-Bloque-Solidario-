@@ -1,11 +1,11 @@
 // Almacén del portal conectado a db.ts (Supabase Postgres cuando hay variables de entorno,
 // o archivo local data/portal.json en desarrollo local).
-import type { Milestone } from "../types/contracts";
-import type { Evidencia, EstadoEvidencia, HitoId, NuevaEvidencia, NuevaSolicitud, ProgresoUsuario, Rol, Solicitud, UsuarioCuenta } from "../types/portal";
-import { reviewEvidence, revisarPropuesta } from "../services/aiAssistant";
-import { detectPII } from "../services/evidence";
-import { db } from "./db";
-import { revisarEvidenciaIA } from "./reviewHandler";
+import type { Milestone } from "../types/contracts.js";
+import type { Evidencia, EstadoEvidencia, HitoId, NuevaEvidencia, NuevaSolicitud, ProgresoUsuario, Rol, Solicitud, UsuarioCuenta } from "../types/portal.js";
+import { reviewEvidence, revisarPropuesta } from "../services/aiAssistant.js";
+import { detectPII } from "../services/evidence.js";
+import { db } from "./db.js";
+import { revisarEvidenciaIA } from "./reviewHandler.js";
 
 export class PortalError extends Error {
   status: number;
