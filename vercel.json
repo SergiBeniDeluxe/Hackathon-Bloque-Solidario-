@@ -1,4 +1,10 @@
 {
   "buildCommand": "npm run build",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/api/portal/:ruta*",
+      "destination": "/api/portal?ruta=:ruta*"
+    }
+  ]
 }
