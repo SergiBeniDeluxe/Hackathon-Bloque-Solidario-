@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Campaign, DonationReceipt, EscrowState, Milestone, Organization } from "./types/contracts";
 import { demoCampaign, demoOrg } from "./mocks/demoData";
 import { createEscrow } from "./blockchain/escrow";
 import { useWallet } from "./hooks/useWallet";
 import { Layout } from "./components/Layout";
 import type { Vista } from "./components/Layout";
+import { portalApi } from "./services/portalClient";
 import type { Sesion } from "./services/portalClient";
 import { AsistenteIA } from "./pages/AsistenteIA";
 import { Inicio } from "./pages/Inicio";
@@ -26,17 +27,66 @@ function Bloqueado({ onIr }: { onIr: () => void }) {
   );
 }
 
+const SESION_KEY = "renova_sesion";
+
+function leerSesionGuardada(): Sesion | null {
+  try {
+    const raw = localStorage.getItem(SESION_KEY);
+    return raw ? (JSON.parse(raw) as Sesion) : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
   const [paso, setPaso] = useState(0);
   const [vista, setVista] = useState<Vista>("inicio");
-  const [sesion, setSesion] = useState<Sesion | null>(null);
+  const [sesion, setSesion] = useState<Sesion | null>(() => leerSesionGuardada());
   const [org, setOrg] = useState<Organization>(demoOrg);
   const [campaign, setCampaign] = useState<Campaign | null>(demoCampaign);
   const [published, setPublished] = useState(true);
   const [escrow, setEscrow] = useState<EscrowState>(createEscrow());
   const [receipts, setReceipts] = useState<DonationReceipt[]>([]);
   const [milestones, setMilestones] = useState<Milestone[]>([]);
+  const cargadoPara = useRef<string | null>(null);
   const wallet = useWallet();
+
+  // Persiste sesión en navegador y carga el avance guardado del usuario desde la base de datos.
+  useEffect(() => {
+    try {
+      if (sesion) localStorage.setItem(SESION_KEY, JSON.stringify(sesion));
+      else localStorage.removeItem(SESION_KEY);
+    } catch {
+      // ignora errores de almacenamiento
+    }
+    if (!sesion?.email) {
+      cargadoPara.current = null;
+      return;
+    }
+    const email = sesion.email;
+    portalApi.obtenerProgreso(sesion).then((p) => {
+      if (p) {
+        if (p.org) setOrg(p.org as Organization);
+        if (p.campaign !== undefined) setCampaign(p.campaign as Campaign | null);
+        setPublished(Boolean(p.published));
+        if (p.escrow) setEscrow(p.escrow as EscrowState);
+        if (Array.isArray(p.milestones)) setMilestones(p.milestones as Milestone[]);
+        if (Array.isArray(p.receipts)) setReceipts(p.receipts as DonationReceipt[]);
+      }
+      cargadoPara.current = email;
+    }).catch(() => {
+      cargadoPara.current = email;
+    });
+  }, [sesion?.email]);
+
+  // Guarda automáticamente el avance en la base de datos al modificar el estado.
+  useEffect(() => {
+    if (!sesion?.email || cargadoPara.current !== sesion.email) return;
+    const t = setTimeout(() => {
+      void portalApi.guardarProgreso(sesion, { org, campaign, published, escrow, milestones, receipts }).catch(() => undefined);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [sesion, org, campaign, published, escrow, milestones, receipts]);
 
   const esFundacion = sesion?.rol === "fundacion";
   const irAIngreso = () => setVista("login");

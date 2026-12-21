@@ -382,6 +382,12 @@ export function AdminPanel({
                             <dt>Concepto</dt><dd>{c.concepto}</dd>
                             <dt>Total</dt><dd>{cop(c.totalCOP)}</dd>
                             <dt>Huella</dt><dd className="hash">{c.hashArchivo ? c.hashArchivo.slice(0, 16) + "…" : "Sin archivo"}</dd>
+                            {c.archivoUrl && (
+                              <>
+                                <dt>Archivo</dt>
+                                <dd><a href={c.archivoUrl} target="_blank" rel="noreferrer">📎 Ver foto / factura adjunta</a></dd>
+                              </>
+                            )}
                           </dl>
                           <div className="resumen-ia">
                             <span className="badge">IA: {c.revisionIA.verdict} · {c.revisionIA.score}/100</span>
