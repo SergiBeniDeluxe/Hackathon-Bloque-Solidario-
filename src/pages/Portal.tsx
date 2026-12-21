@@ -276,11 +276,17 @@ function VistaUsuario({ sesion, org, setOrg }: { sesion: Sesion; org: Organizati
     setEnviando(true);
     try {
       const hashArchivo = archivo ? await sha256Archivo(archivo) : null;
-      await portalApi.enviarEvidencia(sesion, seleccion, { ...form, totalCOP: Number(form.totalCOP), hashArchivo });
+      const subido = archivo ? await portalApi.subirArchivo(sesion, archivo) : null;
+      await portalApi.enviarEvidencia(sesion, seleccion, {
+        ...form,
+        totalCOP: Number(form.totalCOP),
+        hashArchivo,
+        archivoUrl: subido?.url ?? null,
+      });
       setForm({ proveedor: "", nit: "", fecha: "", concepto: "", totalCOP: "", descripcion: "" });
       setArchivo(null);
       setMisComprobantes(await portalApi.listarEvidencias(sesion, seleccion));
-      setAviso("Comprobante enviado. La IA hizo una revisión preliminar; la fundación decide el desembolso.");
+      setAviso("Comprobante y archivo guardados. La IA hizo una revisión preliminar; la fundación decide el desembolso.");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -356,11 +362,11 @@ function VistaUsuario({ sesion, org, setOrg }: { sesion: Sesion; org: Organizati
                 <label className="campo">Describe qué se compró y para qué (sin datos personales)
                   <textarea required rows={3} value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} />
                 </label>
-                <label className="campo">Factura electrónica o archivo (opcional)
+                <label className="campo">Foto de factura o archivo PDF (opcional, máx. 4 MB)
                   <input type="file" accept="image/*,application/pdf,.xml" onChange={(e) => setArchivo(e.target.files?.[0] ?? null)} />
                 </label>
-                <p className="muted">El archivo no se sube: solo se registra su huella digital (SHA-256) para comprobar que no cambió.</p>
-                <button className="cta" type="submit" disabled={enviando}>{enviando ? "Enviando…" : "Enviar comprobante"}</button>
+                <p className="muted">El archivo se guarda en la base de datos/almacenamiento y además se registra su huella digital (SHA-256).</p>
+                <button className="cta" type="submit" disabled={enviando}>{enviando ? "Guardando…" : "Enviar comprobante"}</button>
               </form>
               {aviso && <p className="aviso-ok" role="status">{aviso}</p>}
               <h4>Mis comprobantes en este proyecto</h4>
@@ -373,6 +379,11 @@ function VistaUsuario({ sesion, org, setOrg }: { sesion: Sesion; org: Organizati
                       <span className={"badge " + (c.estado === "rechazada" ? "alerta" : "")}>{ESTADO_EVD[c.estado]}</span>
                     </div>
                     <p className="muted">{c.concepto} · {c.fecha}</p>
+                    {c.archivoUrl && (
+                      <p style={{ margin: "6px 0" }}>
+                        <a href={c.archivoUrl} target="_blank" rel="noreferrer">📎 Ver foto / archivo adjunto</a>
+                      </p>
+                    )}
                     {c.notaFundacion && <p>Nota de la fundación: {c.notaFundacion}</p>}
                   </li>
                 ))}
@@ -385,21 +396,31 @@ function VistaUsuario({ sesion, org, setOrg }: { sesion: Sesion; org: Organizati
   );
 }
 
-// Ingreso inspirado en una portada editorial: mantiene la paleta de Reciclando Sonrisas.
+// Ingreso y registro con persistencia en base de datos por correo.
 export function LoginPage({ onLogin, onCancel }: { onLogin: (s: Sesion) => void; onCancel: () => void }) {
+  const [modo, setModo] = useState<"login" | "register">("login");
+  const [nombre, setNombre] = useState("");
   const [correo, setCorreo] = useState("");
   const [clave, setClave] = useState("");
-  const [filtro, setFiltro] = useState<"todas" | "con_evidencia">("todas");
+  const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
 
-  function entrar(ev: FormEvent) {
+  async function entrar(ev: FormEvent) {
     ev.preventDefault();
+    setError("");
     if (!correo.includes("@")) return setError("Escribe un correo válido.");
-    if (!clave) return setError("Escribe tu contraseña.");
-    const correoLimpio = correo.trim().toLowerCase();
-    // Demo: los correos @reciclandosonrisas.org son de la fundación; cualquier otro es de usuario.
-    const esFundacion = correoLimpio.endsWith("@reciclandosonrisas.org");
-    onLogin(esFundacion ? { rol: "fundacion", usuario: "fundacion" } : { rol: "usuario", usuario: correoLimpio.split("@")[0] });
+    if (clave.length < 4) return setError("La contraseña debe tener al menos 4 caracteres.");
+    setCargando(true);
+    try {
+      const cuenta = modo === "register"
+        ? await portalApi.registrar(correo, nombre, clave)
+        : await portalApi.ingresar(correo, clave);
+      onLogin({ rol: cuenta.rol, usuario: cuenta.nombre, email: cuenta.email });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setCargando(false);
+    }
   }
 
   return (
@@ -420,16 +441,27 @@ export function LoginPage({ onLogin, onCancel }: { onLogin: (s: Sesion) => void;
               Conecta donantes, organizaciones ambientales y la fundación con hitos verificables en Stellar Testnet
               y revisión de comprobantes asistida por IA.
             </p>
-            <small>Los datos de esta demostración son sintéticos (Stellar Testnet).</small>
+            <small>Tu cuenta y tu avance quedan guardados en la base de datos.</small>
           </aside>
 
           <div className="login-marco">
             <div className="login-corona" aria-hidden="true" />
-            <h2>INGRESA</h2>
+            <h2>{modo === "login" ? "INGRESA" : "CREAR CUENTA"}</h2>
             <div className="login-divisor" aria-hidden="true"><span /></div>
 
-            <form onSubmit={entrar}>
+            <form onSubmit={(e) => void entrar(e)}>
               {error && <p className="aviso-error" role="alert">{error}</p>}
+              {modo === "register" && (
+                <label className="login-campo">
+                  <span>NOMBRE O ORGANIZACIÓN</span>
+                  <input
+                    type="text"
+                    placeholder="Ej.: Isabela o Grupo Manglar"
+                    value={nombre}
+                    onChange={(e) => setNombre(e.target.value)}
+                  />
+                </label>
+              )}
               <label className="login-campo">
                 <span>CORREO</span>
                 <input
@@ -443,15 +475,24 @@ export function LoginPage({ onLogin, onCancel }: { onLogin: (s: Sesion) => void;
                 <span>CONTRASEÑA</span>
                 <input
                   type="password"
-                  placeholder="Contraseña"
+                  placeholder="Mínimo 4 caracteres"
                   value={clave}
                   onChange={(e) => setClave(e.target.value)}
                 />
               </label>
-              <button className="login-btn" type="submit">INICIAR SESIÓN</button>
+              <button className="login-btn" type="submit" disabled={cargando}>
+                {cargando ? "GUARDANDO…" : modo === "login" ? "INICIAR SESIÓN" : "REGISTRARME"}
+              </button>
             </form>
           </div>
 
+          <button
+            className="login-volver"
+            type="button"
+            onClick={() => { setError(""); setModo(modo === "login" ? "register" : "login"); }}
+          >
+            {modo === "login" ? "¿No tienes cuenta? Crear cuenta" : "¿Ya tienes cuenta? Iniciar sesión"}
+          </button>
           <button className="login-volver" type="button" onClick={onCancel}>
             Volver al inicio sin iniciar sesión
           </button>
