@@ -37,7 +37,7 @@ Las variables que empiezan por `VITE_` se incrustan al compilar. Si las cambias,
 
 ## Plan B de la demo
 
-Si algo falla durante la grabación, sigue la sección "Plan B" de `docs/DEMO_SCRIPT.md`.
+Si algo falla durante la grabación, sigue la sección "Plan B" de `docs/DEMO_SCRIPT.md`. Los clics y textos de cada escena están en `docs/GUION_GRABACION.md`.
 
 ## Antes de desplegar a `main`
 
