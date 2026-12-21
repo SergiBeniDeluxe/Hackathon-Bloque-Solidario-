@@ -23,6 +23,19 @@ function send(res: Res, status: number, payload: unknown) {
 }
 
 function leerCuerpo(req: Req, maxBytes = 200_000): Promise<unknown> {
+  // En Vercel el cuerpo ya viene leído y parseado en req.body; esperar 'end' en ese caso nunca termina.
+  const previo = (req as { body?: unknown }).body;
+  if (previo !== undefined) {
+    if (typeof previo === "string") {
+      try {
+        return Promise.resolve(previo ? JSON.parse(previo) : {});
+      } catch {
+        return Promise.reject(new PortalError(400, "JSON inválido"));
+      }
+    }
+    if (previo && typeof previo === "object" && !(previo instanceof Uint8Array)) return Promise.resolve(previo);
+    if (previo === null) return Promise.resolve({});
+  }
   return new Promise((resolve, reject) => {
     let data = "";
     req.on("data", (c) => {
