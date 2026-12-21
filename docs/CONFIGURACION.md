@@ -18,6 +18,7 @@ Las variables que empiezan por `VITE_` se incrustan al compilar. Si las cambias,
 ## Pasos para completar la configuración
 
 1. **Base de datos (Supabase).** Crea un proyecto y abre el *SQL Editor*. Pega el contenido de `docs/schema.sql` y ejecútalo. En *Project Settings → API* copia la URL del proyecto y la clave `service_role` a `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`.
+   - En *Storage*, crea un bucket **público** llamado exactamente `archivos`. Ahí se guardan los comprobantes. Sin ese bucket, la subida de archivos falla.
 2. **Cuenta de la fundación (Stellar Testnet).** En Varial crea una cuenta, fondéala con Friendbot y agrega una *trustline* para USDC. El emisor de USDC en testnet es `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`. Sin esa *trustline*, el pago falla. Pon la dirección pública (empieza por `G`) en `VITE_FUNDACION_WALLET`.
 3. **Vercel.** Agrega las variables en el entorno *Production* y ejecuta **Redeploy**.
 4. **Prueba de humo.** Abre `/api/portal/progreso` en el navegador. Sin sesión debe responder JSON `{"error":"Inicia sesión para consultar tu avance."}` con código 401.
