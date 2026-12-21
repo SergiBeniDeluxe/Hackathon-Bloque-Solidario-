@@ -14,17 +14,22 @@ export function Donacion({ campaign, milestones, setMilestones, escrow, setEscro
   receipts: DonationReceipt[]; setReceipts: (r: DonationReceipt[]) => void;
   wallet: Wallet; onNext: () => void;
 }) {
-  const [amount, setAmount] = useState(500_000);
+  const [amount, setAmount] = useState(25_000);
   const [evidence, setEvidence] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState("");
   const ms = milestones.length ? milestones : campaign.milestones;
 
-  const donar = () => {
-    if (!wallet.connected) return setMsg("Conecta tu wallet de Testnet primero.");
-    const { state, txHash } = fund(escrow, amount);
-    setEscrow(state);
-    setReceipts([...receipts, issueReceipt(campaign.id, amount, txHash)]);
-    setMsg(`Donación protegida en el escrow. Transacción: ${txHash.slice(0, 10)}…`);
+  const donar = async () => {
+    if (!wallet.connected || !wallet.address) return setMsg("Conecta tu wallet de Testnet primero.");
+    setMsg("Firma la donación en tu wallet Varial…");
+    try {
+      const { state, txHash } = await fund(escrow, amount, wallet.address);
+      setEscrow(state);
+      setReceipts([...receipts, issueReceipt(campaign.id, amount, txHash)]);
+      setMsg(`Donación confirmada en Stellar Testnet. Transacción: ${txHash.slice(0, 10)}…`);
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "No se pudo completar la donación.");
+    }
   };
 
   const enviarEvidencia = async (m: Milestone) => {
