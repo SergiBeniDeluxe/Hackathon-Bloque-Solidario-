@@ -3,7 +3,7 @@ import type { Evidencia, EstadoEvidencia, NuevaEvidencia, NuevaSolicitud, Progre
 
 export type Sesion = { rol: Rol; usuario: string; email?: string };
 
-async function llamar<T>(sesion: Sesion | null, ruta: string, metodo = "GET", cuerpo?: unknown): Promise<T> {
+async function llamar<T>(sesion: Sesion | null, ruta: string, metodo = "GET", cuerpo?: unknown, base = "/api/portal"): Promise<T> {
   let r: Response;
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (sesion) {
@@ -12,7 +12,7 @@ async function llamar<T>(sesion: Sesion | null, ruta: string, metodo = "GET", cu
     if (sesion.email) headers["x-email"] = sesion.email;
   }
   try {
-    r = await fetch("/api/portal" + ruta, {
+    r = await fetch(base + ruta, {
       method: metodo,
       headers,
       body: cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined,
@@ -28,7 +28,10 @@ async function llamar<T>(sesion: Sesion | null, ruta: string, metodo = "GET", cu
     data = null;
   }
   // Si el servidor no devolvió JSON (p. ej. un timeout o un fallo de la función en Vercel), mostramos el código HTTP real.
-  if (data === null) throw new Error(`El servidor del portal respondió HTTP ${r.status} sin datos válidos.`);
+  if (data === null) {
+    const aviso = r.headers.get("x-vercel-error");
+    throw new Error(`El servidor del portal respondió HTTP ${r.status}${aviso ? ` (${aviso})` : ""} sin datos válidos.`);
+  }
   if (!r.ok) throw new Error(data.error ?? `Error del servidor del portal (HTTP ${r.status}).`);
   return data as T;
 }
@@ -44,9 +47,9 @@ function archivoABase64(file: File): Promise<string> {
 
 export const portalApi = {
   registrar: (email: string, nombre: string, clave: string) =>
-    llamar<UsuarioCuenta>(null, "/auth/register", "POST", { email, nombre, clave }),
+    llamar<UsuarioCuenta>(null, "/register", "POST", { email, nombre, clave }, "/api/auth"),
   ingresar: (email: string, clave: string) =>
-    llamar<UsuarioCuenta>(null, "/auth/login", "POST", { email, clave }),
+    llamar<UsuarioCuenta>(null, "/login", "POST", { email, clave }, "/api/auth"),
   obtenerProgreso: (s: Sesion) => llamar<ProgresoUsuario | null>(s, "/progreso"),
   guardarProgreso: (s: Sesion, datos: Omit<ProgresoUsuario, "email" | "updatedAt">) =>
     llamar<ProgresoUsuario>(s, "/progreso", "PUT", datos),
