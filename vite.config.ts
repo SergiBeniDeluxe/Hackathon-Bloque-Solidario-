@@ -17,6 +17,12 @@ export default defineConfig({
         server.middlewares.use("/api/portal", (req, res) => {
           void portalHandler(req as never, res as never);
         });
+        // Connect quita el prefijo "/api/auth" de req.url; el manejador espera "/auth/…".
+        server.middlewares.use("/api/auth", (req, res) => {
+          const peticion = req as unknown as { url?: string };
+          peticion.url = "/auth" + (peticion.url ?? "");
+          void portalHandler(req as never, res as never);
+        });
       },
     },
   ],
