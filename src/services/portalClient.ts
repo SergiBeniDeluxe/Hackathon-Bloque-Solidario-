@@ -20,8 +20,16 @@ async function llamar<T>(sesion: Sesion | null, ruta: string, metodo = "GET", cu
   } catch {
     throw new Error("No hay conexión con el servidor del portal.");
   }
-  const data = (await r.json().catch(() => ({}))) as { error?: string };
-  if (!r.ok) throw new Error(data.error ?? "Error del servidor del portal.");
+  const texto = await r.text().catch(() => "");
+  let data: { error?: string } | null = null;
+  try {
+    data = texto ? (JSON.parse(texto) as { error?: string }) : {};
+  } catch {
+    data = null;
+  }
+  // Si el servidor no devolvió JSON (p. ej. un timeout o un fallo de la función en Vercel), mostramos el código HTTP real.
+  if (data === null) throw new Error(`El servidor del portal respondió HTTP ${r.status} sin datos válidos.`);
+  if (!r.ok) throw new Error(data.error ?? `Error del servidor del portal (HTTP ${r.status}).`);
   return data as T;
 }
 
